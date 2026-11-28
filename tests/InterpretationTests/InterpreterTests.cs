@@ -1,0 +1,64 @@
+using Interpretation;
+
+using Xunit;
+
+namespace InterpreterTests;
+
+public class InterpreterTests
+{
+    public static TheoryData<string, bool, string> Utf8EncodingData() => new()
+    {
+        { "int main() { print(1); }", false, "1\n" },
+        { "int main() { print(1); }", true, "1\n" },
+    };
+
+    public static TheoryData<string, string> MissingFileData() => new()
+    {
+        { "missing.nix", ": cannot read file:" },
+        { "missing file.nix", ": cannot read file:" },
+    };
+
+    public static TheoryData<string[], string> InvalidArgumentsData() => new()
+    {
+        { Array.Empty<string>(), "Usage: nixie <program.nix>" + Environment.NewLine },
+        { new[] { "first.nix", "second.nix" }, "Usage: nixie <program.nix>" + Environment.NewLine },
+    };
+
+    [Theory]
+    [MemberData(nameof(Utf8EncodingData))]
+    public void Run_Utf8Source_IsAccepted(string source, bool withBom, string expectedOutput)
+    {
+        InterpreterTestRunner.RunResult result = InterpreterTestRunner.RunSource(source, withBom: withBom);
+
+        Assert.Equal(0, result.ExitCode);
+        Assert.Equal(expectedOutput, result.Output);
+        Assert.Equal(string.Empty, result.Error);
+    }
+
+    [Theory]
+    [MemberData(nameof(MissingFileData))]
+    public void Run_MissingFile_ReportsToStderrAndReturnsTwo(string fileName, string expectedErrorPart)
+    {
+        string path = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString(), fileName);
+        using StringReader stdin = new(string.Empty);
+
+        InterpreterTestRunner.RunResult result = InterpreterTestRunner.Run([path], stdin);
+
+        Assert.Equal(2, result.ExitCode);
+        Assert.Equal(string.Empty, result.Output);
+        Assert.StartsWith(path + expectedErrorPart, result.Error, StringComparison.Ordinal);
+    }
+
+    [Theory]
+    [MemberData(nameof(InvalidArgumentsData))]
+    public void Run_WrongArgumentCount_PrintsUsageAndReturnsTwo(string[] args, string expectedError)
+    {
+        using StringReader stdin = new(string.Empty);
+
+        InterpreterTestRunner.RunResult result = InterpreterTestRunner.Run(args, stdin);
+
+        Assert.Equal(2, result.ExitCode);
+        Assert.Equal(string.Empty, result.Output);
+        Assert.Equal(expectedError, result.Error);
+    }
+}
