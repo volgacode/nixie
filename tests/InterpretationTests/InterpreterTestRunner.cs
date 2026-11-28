@@ -1,8 +1,8 @@
-using Interpretation;
-
 using System.Text;
 
-namespace InterpreterTestRunner;
+using Interpretation;
+
+namespace InterpretationTests;
 
 internal static class InterpreterTestRunner
 {

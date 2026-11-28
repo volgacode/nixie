@@ -1,11 +1,18 @@
-using Interpretation;
-
 using Xunit;
 
-namespace InterpreterTests;
+namespace InterpretationTests;
 
 public class InterpreterTests
 {
+    private static readonly string[] TooManyArguments = ["first.nix", "second.nix"];
+    private static readonly string UsageMessage = "Usage: nixie <program.nix>" + Environment.NewLine;
+
+    public static TheoryData<string[], string> InvalidArgumentsData() => new()
+    {
+        { Array.Empty<string>(), UsageMessage },
+        { TooManyArguments, UsageMessage },
+    };
+
     public static TheoryData<string, bool, string> Utf8EncodingData() => new()
     {
         { "int main() { print(1); }", false, "1\n" },
@@ -16,12 +23,6 @@ public class InterpreterTests
     {
         { "missing.nix", ": cannot read file:" },
         { "missing file.nix", ": cannot read file:" },
-    };
-
-    public static TheoryData<string[], string> InvalidArgumentsData() => new()
-    {
-        { Array.Empty<string>(), "Usage: nixie <program.nix>" + Environment.NewLine },
-        { new[] { "first.nix", "second.nix" }, "Usage: nixie <program.nix>" + Environment.NewLine },
     };
 
     [Theory]

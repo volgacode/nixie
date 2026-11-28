@@ -1,8 +1,6 @@
-using Interpretation;
-
 using Xunit;
 
-namespace AcceptanceTests;
+namespace InterpretationTests;
 
 public class AcceptanceTests
 {
