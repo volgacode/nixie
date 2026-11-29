@@ -16,6 +16,18 @@ public class Parser(string source, TextReader input, TextWriter output)
 
     public void ParseProgram()
     {
+        Expect(TokenType.Int, "'int'");
+        ExpectIdentifier("main");
+        Expect(TokenType.LParen, "'('");
+        Expect(TokenType.RParen, "')'");
+        ParseBlock();
+        Expect(TokenType.Eof, "end of file");
+    }
+
+    private void ParseBlock()
+    {
+        Expect(TokenType.LBrace, "'{'");
+        Expect(TokenType.RBrace, "'}'");
     }
 
     private Token Peek()
@@ -38,10 +50,60 @@ public class Parser(string source, TextReader input, TextWriter output)
         return token;
     }
 
+    private bool Check(TokenType type)
+    {
+        return Peek().Type == type;
+    }
+
+    private bool IsIdentifier(string name)
+    {
+        Token token = Peek();
+        return token.Type == TokenType.Identifier && token.Lexeme == name;
+    }
+
+    private void Skip()
+    {
+        _ = Advance();
+    }
+
     private Token Advance()
     {
         Token token = Peek();
         _current = null;
         return token;
+    }
+
+    private void Expect(TokenType type, string description)
+    {
+        if (!Check(type))
+        {
+            throw UnexpectedToken(description);
+        }
+
+        Skip();
+    }
+
+    private void ExpectIdentifier(string name)
+    {
+        if (!IsIdentifier(name))
+        {
+            throw UnexpectedToken($"'{name}'");
+        }
+
+        Skip();
+    }
+
+    private SyntaxError UnexpectedToken(string expected)
+    {
+        Token token = Peek();
+
+        return new SyntaxError(
+            $"Expected {expected} but found {Describe(token)}",
+            token.Position);
+    }
+
+    private static string Describe(Token token)
+    {
+        return token.Type == TokenType.Eof ? "end of file" : $"'{token.Lexeme}'";
     }
 }
