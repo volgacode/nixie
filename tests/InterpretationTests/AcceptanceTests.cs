@@ -68,6 +68,18 @@ public class AcceptanceTests
     public static TheoryData<string, string, string> ReadData() => new()
     {
         { "int main() { print(read() * 2); }", "5\n", "10\n" },
+        { "int main() { print(read() - read()); }", "10\n3\n", "7\n" },
+        { "int main() { print(read() / read()); }", "12\n3\n", "4\n" },
+        { "int main() { print(read()); }", "  42 \n", "42\n" },
+        { "int main() { print(read()); }", "+7", "7\n" },
+        { "int main() { print(read()); }", "-8\r\n", "-8\n" },
+        { "int main() { print(read()); }", "2147483647\n", "2147483647\n" },
+        { "int main() { print(read()); }", "-2147483648\n", "-2147483648\n" },
+        { "int main() { read(); print(read()); }", "1\n2\n", "2\n" },
+        { "int main() { print(read() + read()); }", "20\n22\n", "42\n" },
+        { "int main() { print(min(read() - read(), read())); }", "10\n3\n8\n", "7\n" },
+        { "int main() {\n    print(read() * read());\n    print(read() * read());\n}", "5\n8\n3\n7\n", "40\n21\n" },
+        { "int main() { print(-read()); }", "5\n", "-5\n" },
     };
 
     public static TheoryData<string, int, int, string, string> SyntaxErrorData() => new()
@@ -117,6 +129,8 @@ public class AcceptanceTests
         { "int main() { main(); }", 1, 14, "Expected expression but found 'main'", string.Empty },
         { "int main() { abs(1, 2); }", 1, 19, "Expected ')' but found ','", string.Empty },
         { "int main() { max(1, 2, 3); }", 1, 22, "Expected ')' but found ','", string.Empty },
+        { "int main() { read(1); }", 1, 19, "Expected ')' but found '1'", string.Empty },
+        { "int main() { print(read(@)); }", 1, 25, "Unexpected character '@'", string.Empty },
     };
 
     public static TheoryData<string, string, int, int, string, string> RuntimeErrorData() => new()
@@ -136,6 +150,16 @@ public class AcceptanceTests
         { "int main() { print(--2147483648); }", string.Empty, 1, 20, "Integer overflow in '-'", string.Empty },
         { "int main() { print(2147483647 - -1); }", string.Empty, 1, 31, "Integer overflow in '-'", string.Empty },
         { "int main() { print(abs(-2147483648)); }", string.Empty, 1, 20, "Integer overflow in 'abs'", string.Empty },
+        { "int main() { print(read()); }", string.Empty, 1, 20, "unexpected end of input", string.Empty },
+        { "int main() { print(read()); }", "\n", 1, 20, "not a valid 32-bit integer", string.Empty },
+        { "int main() { print(read()); }", "abc\n", 1, 20, "not a valid 32-bit integer", string.Empty },
+        { "int main() { print(read()); }", "1 2\n", 1, 20, "not a valid 32-bit integer", string.Empty },
+        { "int main() { print(read()); }", "3000000000\n", 1, 20, "not a valid 32-bit integer", string.Empty },
+        { "int main() { print(read()); }", "-2147483649\n", 1, 20, "not a valid 32-bit integer", string.Empty },
+        { "int main() { print(read()); }", "   \n", 1, 20, "not a valid 32-bit integer", string.Empty },
+        { "int main() { print(read()); }", "42\0\n", 1, 20, "not a valid 32-bit integer", string.Empty },
+        { "int main() { print(read()); }", "+\n", 1, 20, "not a valid 32-bit integer", string.Empty },
+        { "int main() { print(read()); }", "-\n", 1, 20, "not a valid 32-bit integer", string.Empty },
     };
 
     public static TheoryData<string, string> MultiLineSourceData() => new()
