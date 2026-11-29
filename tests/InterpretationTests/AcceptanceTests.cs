@@ -131,6 +131,17 @@ public class AcceptanceTests
         { "int main() { max(1, 2, 3); }", 1, 22, "Expected ')' but found ','", string.Empty },
         { "int main() { read(1); }", 1, 19, "Expected ')' but found '1'", string.Empty },
         { "int main() { print(read(@)); }", 1, 25, "Unexpected character '@'", string.Empty },
+        { "int main() { x = 1; }", 1, 14, "Expected expression but found 'x'", string.Empty },
+        { "int main() { int x; }", 1, 14, "Expected expression but found 'int'", string.Empty },
+        { "int main() { return 0; }", 1, 14, "Expected expression but found 'return'", string.Empty },
+        { "int main() { true; }", 1, 14, "Expected expression but found 'true'", string.Empty },
+        { "int main() { if (1) { } }", 1, 14, "Expected expression but found 'if'", string.Empty },
+        { "int main() { {} }", 1, 14, "Expected expression but found '{'", string.Empty },
+        { "int main() {\n    print(1);\n    print(2)\n}", 4, 1, "Expected ';' but found '}'", "1\n" },
+        { "int main() { @ }", 1, 14, "Unexpected character '@'", string.Empty },
+        { "int main() { print(1 & 2); }", 1, 22, "expected '&&'", string.Empty },
+        { "int main() { print(1); $ }", 1, 24, "Unexpected character '$'", "1\n" },
+        { "int main() { print(1 == 1); }", 1, 22, "Expected ')' but found '=='", string.Empty },
     };
 
     public static TheoryData<string, string, int, int, string, string> RuntimeErrorData() => new()
