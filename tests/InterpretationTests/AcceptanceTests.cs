@@ -188,6 +188,11 @@ public class AcceptanceTests
     public static TheoryData<string, string, string, string, string> StopsOnErrorData() => new()
     {
         { "int main() { print(1); print(1 / 0); print(read()); }", "7\n", "runtime error", "1\n", "7" },
+        { "int main() { @ print(read()); }", "7\n", "syntax error", string.Empty, "7" },
+        { "int main() { print(1); print(2 + ); print(read()); }", "7\n", "syntax error", "1\n", "7" },
+        { "int main() { print(read(@)); }", "7\n8\n", "syntax error: Unexpected character '@'", string.Empty, "7" },
+        { "int main() { print(read()); print(2 + ); print(read()); }", "7\n8\n", "syntax error", "7\n", "8" },
+        { "int main() { print(1); @ print(read()); }", "7\n", "syntax error: Unexpected character '@'", "1\n", "7" },
     };
 
     [Theory]
