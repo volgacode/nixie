@@ -189,11 +189,21 @@ public class Parser(string source, TextReader input, TextWriter output)
     {
         return Peek().Lexeme switch
         {
+            "read" => ParseReadCall(),
             "abs" => ParseAbsCall(),
             "min" => ParseMinMaxCall(isMinimum: true),
             "max" => ParseMinMaxCall(isMinimum: false),
             _ => throw UnexpectedToken("expression"),
         };
+    }
+
+    private int ParseReadCall()
+    {
+        Token function = Advance();
+        Expect(TokenType.LParen, "'('");
+        Expect(TokenType.RParen, "')'");
+
+        return ReadInteger(function);
     }
 
     private int ParseAbsCall()
@@ -305,5 +315,58 @@ public class Parser(string source, TextReader input, TextWriter output)
         }
 
         return (int)result;
+    }
+
+    private int ReadInteger(Token function)
+    {
+        string? line = _input.ReadLine();
+
+        if (line is null)
+        {
+            throw new RuntimeError(
+                "read(): unexpected end of input",
+                function.Position);
+        }
+
+        string text = line.Trim();
+
+        if (!IsIntegerText(text)
+            || !int.TryParse(
+                text,
+                NumberStyles.AllowLeadingSign,
+                CultureInfo.InvariantCulture,
+                out int value))
+        {
+            throw new RuntimeError(
+                "read(): input line is not a valid 32-bit integer",
+                function.Position);
+        }
+
+        return value;
+    }
+
+    private static bool IsIntegerText(string text)
+    {
+        if (text.Length == 0)
+        {
+            return false;
+        }
+
+        int start = text[0] is '+' or '-' ? 1 : 0;
+
+        if (start == text.Length)
+        {
+            return false;
+        }
+
+        for (int i = start; i < text.Length; i++)
+        {
+            if (!char.IsAsciiDigit(text[i]))
+            {
+                return false;
+            }
+        }
+
+        return true;
     }
 }
