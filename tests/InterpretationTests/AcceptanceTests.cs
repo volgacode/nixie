@@ -52,6 +52,17 @@ public class AcceptanceTests
         { "int main() { print(-(-(-(-5)))); }", "5\n" },
         { "int main() { print(-2147483648 / 1); }", "-2147483648\n" },
         { "int main() { print(-// comment\n5); }", "-5\n" },
+        { "int main() { print(abs(-5)); }", "5\n" },
+        { "int main() { print(abs(5)); }", "5\n" },
+        { "int main() { print(abs(0)); }", "0\n" },
+        { "int main() { print(min(7, 7)); }", "7\n" },
+        { "int main() { print(max(7, 7)); }", "7\n" },
+        { "int main() { print(min(3, 4)); }", "3\n" },
+        { "int main() { print(max(3, 4)); }", "4\n" },
+        { "int main() { print(max(4, 3)); }", "4\n" },
+        { "int main() { print(min(-1, -2)); }", "-2\n" },
+        { "int main() { print(max(1 + 2, 2 * 3)); }", "6\n" },
+        { "int main() { print(abs(min(-3, 2))); }", "3\n" },
     };
 
     public static TheoryData<string, string, string> ReadData() => new()
@@ -100,6 +111,12 @@ public class AcceptanceTests
         { "int main() { print(+1); }", 1, 20, "Expected expression but found '+'", string.Empty },
         { "int main() { print(-2147483649); }", 1, 21, "out of range", string.Empty },
         { "int main() { print(0002147483648); }", 1, 20, "allowed only as an operand of unary '-'", string.Empty },
+        { "int main() { min(1); }", 1, 19, "Expected ',' but found ')'", string.Empty },
+        { "int main() { abs(); }", 1, 18, "Expected expression but found ')'", string.Empty },
+        { "int main() { foo(1); }", 1, 14, "Expected expression but found 'foo'", string.Empty },
+        { "int main() { main(); }", 1, 14, "Expected expression but found 'main'", string.Empty },
+        { "int main() { abs(1, 2); }", 1, 19, "Expected ')' but found ','", string.Empty },
+        { "int main() { max(1, 2, 3); }", 1, 22, "Expected ')' but found ','", string.Empty },
     };
 
     public static TheoryData<string, string, int, int, string, string> RuntimeErrorData() => new()
@@ -118,6 +135,7 @@ public class AcceptanceTests
         { "int main() { print(-(-2147483648)); }", string.Empty, 1, 20, "Integer overflow in '-'", string.Empty },
         { "int main() { print(--2147483648); }", string.Empty, 1, 20, "Integer overflow in '-'", string.Empty },
         { "int main() { print(2147483647 - -1); }", string.Empty, 1, 31, "Integer overflow in '-'", string.Empty },
+        { "int main() { print(abs(-2147483648)); }", string.Empty, 1, 20, "Integer overflow in 'abs'", string.Empty },
     };
 
     public static TheoryData<string, string> MultiLineSourceData() => new()

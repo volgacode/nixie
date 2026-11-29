@@ -135,6 +135,11 @@ public class Parser(string source, TextReader input, TextWriter output)
             return value;
         }
 
+        if (Check(TokenType.Identifier))
+        {
+            return ParseBuiltinCall();
+        }
+
         throw UnexpectedToken("expression");
     }
 
@@ -178,6 +183,39 @@ public class Parser(string source, TextReader input, TextWriter output)
 
         _current = token;
         return token;
+    }
+
+    private int ParseBuiltinCall()
+    {
+        return Peek().Lexeme switch
+        {
+            "abs" => ParseAbsCall(),
+            "min" => ParseMinMaxCall(isMinimum: true),
+            "max" => ParseMinMaxCall(isMinimum: false),
+            _ => throw UnexpectedToken("expression"),
+        };
+    }
+
+    private int ParseAbsCall()
+    {
+        Token function = Advance();
+        Expect(TokenType.LParen, "'('");
+        int value = ParseExpression();
+        Expect(TokenType.RParen, "')'");
+
+        return CheckedResult(Math.Abs((long)value), function);
+    }
+
+    private int ParseMinMaxCall(bool isMinimum)
+    {
+        Skip();
+        Expect(TokenType.LParen, "'('");
+        int first = ParseExpression();
+        Expect(TokenType.Comma, "','");
+        int second = ParseExpression();
+        Expect(TokenType.RParen, "')'");
+
+        return isMinimum ? Math.Min(first, second) : Math.Max(first, second);
     }
 
     private bool Check(TokenType type)
