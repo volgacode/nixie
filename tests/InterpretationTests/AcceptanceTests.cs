@@ -19,6 +19,16 @@ public class AcceptanceTests
     {
         { string.Empty, 1, 1, "Expected 'int' but found end of file", string.Empty },
         { "main() { }", 1, 1, "Expected 'int' but found 'main'", string.Empty },
+        { "int foo() { }", 1, 5, "Expected 'main' but found 'foo'", string.Empty },
+        { "void main() {}", 1, 1, "Expected 'int' but found 'void'", string.Empty },
+        { "int Main() {}", 1, 5, "Expected 'main' but found 'Main'", string.Empty },
+        { "int main {}", 1, 10, "Expected '(' but found '{'", string.Empty },
+        { "int main()", 1, 11, "Expected '{' but found end of file", string.Empty },
+        { "int main(int a) { }", 1, 10, "Expected ')' but found 'int'", string.Empty },
+        { "int main() { } x", 1, 16, "Expected end of file but found 'x'", string.Empty },
+        { "int main() {} int main() {}", 1, 15, "Expected end of file but found 'int'", string.Empty },
+        { "@", 1, 1, "Unexpected character '@'", string.Empty },
+        { "int main() {} @", 1, 15, "Unexpected character '@'", string.Empty },
     };
 
     public static TheoryData<string, string, int, int, string, string> RuntimeErrorData() => new()
