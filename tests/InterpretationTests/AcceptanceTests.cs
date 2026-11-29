@@ -8,6 +8,11 @@ public class AcceptanceTests
     {
         { "int main() { }", string.Empty },
         { "int main() { print(0); }", "0\n" },
+        { "int main() { print(0007); }", "7\n" },
+        { "int main() { print(2147483647); }", "2147483647\n" },
+        { "int main() { print(1); print(2); }", "1\n2\n" },
+        { "int main() { print(0002147483647); }", "2147483647\n" },
+        { "int main() { // comment\rprint(7); }", "7\n" },
     };
 
     public static TheoryData<string, string, string> ReadData() => new()
@@ -29,6 +34,19 @@ public class AcceptanceTests
         { "int main() {} int main() {}", 1, 15, "Expected end of file but found 'int'", string.Empty },
         { "@", 1, 1, "Unexpected character '@'", string.Empty },
         { "int main() {} @", 1, 15, "Unexpected character '@'", string.Empty },
+        { "int main() { print(1) }", 1, 23, "Expected ';' but found '}'", string.Empty },
+        { "int main() { print(1; }", 1, 21, "Expected ')' but found ';'", string.Empty },
+        { "int main() { print(1);", 1, 23, "Expected '}' but found end of file", "1\n" },
+        { "int main() { print(1); } }", 1, 26, "Expected end of file but found '}'", "1\n" },
+        { "int main() { print(2147483648); }", 1, 20, "allowed only as an operand of unary '-'", string.Empty },
+        { "int main() { print(2147483649); }", 1, 20, "out of range", string.Empty },
+        { "int main() { print(99999999999999999999); }", 1, 20, "out of range", string.Empty },
+        { "int main() { print(); }", 1, 20, "Expected expression but found ')'", string.Empty },
+        { "int main() { print(1, 2); }", 1, 21, "Expected ')' but found ','", string.Empty },
+        { "int main() { print(1 2); }", 1, 22, "Expected ')' but found '2'", string.Empty },
+        { "int main() { print(1);; }", 1, 23, "Expected expression but found ';'", "1\n" },
+        { "int main() { print(1); print(2) }", 1, 33, "Expected ';' but found '}'", "1\n" },
+        { "int main() { print(1 @); }", 1, 22, "Unexpected character '@'", string.Empty },
     };
 
     public static TheoryData<string, string, int, int, string, string> RuntimeErrorData() => new()

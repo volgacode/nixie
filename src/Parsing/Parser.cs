@@ -27,7 +27,84 @@ public class Parser(string source, TextReader input, TextWriter output)
     private void ParseBlock()
     {
         Expect(TokenType.LBrace, "'{'");
+
+        while (!Check(TokenType.RBrace) && !Check(TokenType.Eof))
+        {
+            ParseStatement();
+        }
+
         Expect(TokenType.RBrace, "'}'");
+    }
+
+    private void ParseStatement()
+    {
+        if (IsIdentifier("print"))
+        {
+            ParsePrintStatement();
+        }
+        else
+        {
+            ParseExpressionStatement();
+        }
+    }
+
+    private void ParsePrintStatement()
+    {
+        Skip();
+        Expect(TokenType.LParen, "'('");
+        int value = ParseExpression();
+        Expect(TokenType.RParen, "')'");
+
+        if (!Check(TokenType.Semicolon))
+        {
+            throw UnexpectedToken("';'");
+        }
+
+        _output.Write(value.ToString(CultureInfo.InvariantCulture) + "\n");
+        Skip();
+    }
+
+    private void ParseExpressionStatement()
+    {
+        _ = ParseExpression();
+        Expect(TokenType.Semicolon, "';'");
+    }
+
+    private int ParseExpression()
+    {
+        return ParsePrimaryExpression();
+    }
+
+    private int ParsePrimaryExpression()
+    {
+        if (Check(TokenType.Number))
+        {
+            return ParseIntegerLiteral();
+        }
+
+        throw UnexpectedToken("expression");
+    }
+
+    private int ParseIntegerLiteral()
+    {
+        Token number = Advance();
+
+        if (!long.TryParse(number.Lexeme, NumberStyles.None, CultureInfo.InvariantCulture, out long value)
+            || value > MinIntMagnitude)
+        {
+            throw new SyntaxError(
+                $"Integer literal '{number.Lexeme}' is out of range",
+                number.Position);
+        }
+
+        if (value == MinIntMagnitude)
+        {
+            throw new SyntaxError(
+                $"Integer literal '{number.Lexeme}' is allowed only as an operand of unary '-'",
+                number.Position);
+        }
+
+        return (int)value;
     }
 
     private Token Peek()
