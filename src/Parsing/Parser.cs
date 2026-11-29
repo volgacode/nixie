@@ -91,23 +91,40 @@ public class Parser(string source, TextReader input, TextWriter output)
 
     private int ParseMultiplicativeExpression()
     {
-        int left = ParsePrimaryExpression();
+        int left = ParseUnaryExpression();
 
         while (Check(TokenType.Star) || Check(TokenType.Slash))
         {
             Token op = Advance();
-            int right = ParsePrimaryExpression();
+            int right = ParseUnaryExpression();
             left = Apply(op, left, right);
         }
 
         return left;
     }
 
+    private int ParseUnaryExpression()
+    {
+        if (Check(TokenType.Minus))
+        {
+            Token minus = Advance();
+
+            if (Check(TokenType.Number))
+            {
+                return ParseIntegerLiteral(true);
+            }
+
+            return CheckedResult(-(long)ParseUnaryExpression(), minus);
+        }
+
+        return ParsePrimaryExpression();
+    }
+
     private int ParsePrimaryExpression()
     {
         if (Check(TokenType.Number))
         {
-            return ParseIntegerLiteral();
+            return ParseIntegerLiteral(false);
         }
 
         if (Check(TokenType.LParen))
@@ -121,7 +138,7 @@ public class Parser(string source, TextReader input, TextWriter output)
         throw UnexpectedToken("expression");
     }
 
-    private int ParseIntegerLiteral()
+    private int ParseIntegerLiteral(bool isNegative)
     {
         Token number = Advance();
 
@@ -133,14 +150,14 @@ public class Parser(string source, TextReader input, TextWriter output)
                 number.Position);
         }
 
-        if (value == MinIntMagnitude)
+        if (value == MinIntMagnitude && !isNegative)
         {
             throw new SyntaxError(
                 $"Integer literal '{number.Lexeme}' is allowed only as an operand of unary '-'",
                 number.Position);
         }
 
-        return (int)value;
+        return (int)(isNegative ? -value : value);
     }
 
     private Token Peek()

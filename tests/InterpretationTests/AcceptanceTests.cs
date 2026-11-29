@@ -29,6 +29,29 @@ public class AcceptanceTests
         { "int main() { print((((((((((5)))))))))); }", "5\n" },
         { "// program\nint main() {\n    print(8 / 2); // @ ignored\n}\n// end", "4\n" },
         { "int main() { print(1 + // comment\r\n2); }", "3\n" },
+        { "int main() { print(-5); }", "-5\n" },
+        { "int main() { print(10 + 7 * (2 * 3 + 4) + 5 + -5); }", "80\n" },
+        { "int main() { print(-7 / 2); }", "-3\n" },
+        { "int main() { print(7 / -2); }", "-3\n" },
+        { "int main() { print(-7 / -2); }", "3\n" },
+        { "int main() { print(--5); }", "5\n" },
+        { "int main() { print(-(-5)); }", "5\n" },
+        { "int main() { print(-2 * -3); }", "6\n" },
+        { "int main() { print(1 - -1); }", "2\n" },
+        { "int main() { print(-2147483648); }", "-2147483648\n" },
+        { "int main() { print(- 2147483648); }", "-2147483648\n" },
+        { "int main() { print(-2147483647 - 1); }", "-2147483648\n" },
+        { "int main() { print(-2147483648 * 1); }", "-2147483648\n" },
+        { "int main() { print(2147483647 + -2147483648); }", "-1\n" },
+        { "int main() { print(-1234567); }", "-1234567\n" },
+        { "int main() { print(-0002147483648); }", "-2147483648\n" },
+        { "int main() { print(- - - 5); }", "-5\n" },
+        { "int main() { print(- - - - 5); }", "5\n" },
+        { "int main() { print(----------5); }", "5\n" },
+        { "int main() { print(-----------5); }", "-5\n" },
+        { "int main() { print(-(-(-(-5)))); }", "5\n" },
+        { "int main() { print(-2147483648 / 1); }", "-2147483648\n" },
+        { "int main() { print(-// comment\n5); }", "-5\n" },
     };
 
     public static TheoryData<string, string, string> ReadData() => new()
@@ -73,6 +96,10 @@ public class AcceptanceTests
         { "int main() { 1 + print(2); }", 1, 18, "Expected expression but found 'print'", string.Empty },
         { "int main() { print(1); print(1 + ); print(2); }", 1, 34, "Expected expression but found ')'", "1\n" },
         { "int main() { print(1 + @); }", 1, 24, "Unexpected character '@'", string.Empty },
+        { "int main() { print(-(2147483648)); }", 1, 22, "allowed only as an operand of unary '-'", string.Empty },
+        { "int main() { print(+1); }", 1, 20, "Expected expression but found '+'", string.Empty },
+        { "int main() { print(-2147483649); }", 1, 21, "out of range", string.Empty },
+        { "int main() { print(0002147483648); }", 1, 20, "allowed only as an operand of unary '-'", string.Empty },
     };
 
     public static TheoryData<string, string, int, int, string, string> RuntimeErrorData() => new()
@@ -83,6 +110,14 @@ public class AcceptanceTests
         { "int main() { print(65536 * 65536); }", string.Empty, 1, 26, "Integer overflow in '*'", string.Empty },
         { "int main() { print(1); print(1 / 0); print(2); }", string.Empty, 1, 32, "Division by zero", "1\n" },
         { "int main() { 1 / 0; print(2); }", string.Empty, 1, 16, "Division by zero", string.Empty },
+        { "int main() { print(-2147483648 + -1); }", string.Empty, 1, 32, "Integer overflow in '+'", string.Empty },
+        { "int main() { print(-2147483648 - 1); }", string.Empty, 1, 32, "Integer overflow in '-'", string.Empty },
+        { "int main() { print(0 - -2147483648); }", string.Empty, 1, 22, "Integer overflow in '-'", string.Empty },
+        { "int main() { print(-2147483648 * 2); }", string.Empty, 1, 32, "Integer overflow in '*'", string.Empty },
+        { "int main() { print(-2147483648 / -1); }", string.Empty, 1, 32, "Integer overflow in '/'", string.Empty },
+        { "int main() { print(-(-2147483648)); }", string.Empty, 1, 20, "Integer overflow in '-'", string.Empty },
+        { "int main() { print(--2147483648); }", string.Empty, 1, 20, "Integer overflow in '-'", string.Empty },
+        { "int main() { print(2147483647 - -1); }", string.Empty, 1, 31, "Integer overflow in '-'", string.Empty },
     };
 
     public static TheoryData<string, string> MultiLineSourceData() => new()
