@@ -1,5 +1,7 @@
 using Parsing;
 
+using static Parsing.ErrorException;
+
 namespace Interpretation;
 
 public static class Interpreter
@@ -34,7 +36,28 @@ public static class Interpreter
             return ExitUsageError;
         }
 
+        try
+        {
+            Parser parser = new(source, stdin, stdout);
+            parser.ParseProgram();
+        }
+        catch (SyntaxError e)
+        {
+            return ReportError(stdout, stderr, path, "syntax error", e);
+        }
+        catch (RuntimeError e)
+        {
+            return ReportError(stdout, stderr, path, "runtime error", e);
+        }
+
         stdout.Flush();
         return ExitSuccess;
+    }
+
+    private static int ReportError(TextWriter stdout, TextWriter stderr, string path, string kind, ErrorException error)
+    {
+        stdout.Flush();
+        stderr.WriteLine($"{path}:{error.Position.Line}:{error.Position.Column}: {kind}: {error.Message}");
+        return ExitProgramError;
     }
 }

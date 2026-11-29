@@ -2,6 +2,8 @@ using System.Globalization;
 
 using Lexing;
 
+using static Parsing.ErrorException;
+
 namespace Parsing;
 
 public class Parser(string source, TextReader input, TextWriter output)
@@ -24,6 +26,13 @@ public class Parser(string source, TextReader input, TextWriter output)
         }
 
         Token token = _lexer.NextToken();
+
+        if (token.Type == TokenType.Error)
+        {
+            throw new SyntaxError(
+                token.ErrorMessage ?? "Invalid token",
+                token.Position);
+        }
 
         _current = token;
         return token;
