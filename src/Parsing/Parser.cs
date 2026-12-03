@@ -328,7 +328,7 @@ public class Parser(string source, TextReader input, TextWriter output)
                 function.Position);
         }
 
-        string text = line.Trim();
+        string text = line.Trim(' ', '\t', '\n', '\r', '\f');
 
         if (!IsIntegerText(text)
             || !int.TryParse(
