@@ -169,6 +169,12 @@ public class AcceptanceTests
         { "int main() { print(read()); }", "-2147483649\n", 1, 20, "not a valid 32-bit integer", string.Empty },
         { "int main() { print(read()); }", "   \n", 1, 20, "not a valid 32-bit integer", string.Empty },
         { "int main() { print(read()); }", "42\0\n", 1, 20, "not a valid 32-bit integer", string.Empty },
+        { "int main() { print(read()); }", "\v42\n", 1, 20, "not a valid 32-bit integer", string.Empty },
+        { "int main() { print(read()); }", "42\v\n", 1, 20, "not a valid 32-bit integer", string.Empty },
+        { "int main() { print(read()); }", "\u00A042\n", 1, 20, "not a valid 32-bit integer", string.Empty },
+        { "int main() { print(read()); }", "42\u00A0\n", 1, 20, "not a valid 32-bit integer", string.Empty },
+        { "int main() { print(read()); }", "\u200342\n", 1, 20, "not a valid 32-bit integer", string.Empty },
+        { "int main() { print(read()); }", "42\u2003\n", 1, 20, "not a valid 32-bit integer", string.Empty },
         { "int main() { print(read()); }", "+\n", 1, 20, "not a valid 32-bit integer", string.Empty },
         { "int main() { print(read()); }", "-\n", 1, 20, "not a valid 32-bit integer", string.Empty },
     };
