@@ -11,9 +11,10 @@ using static Diagnostics.ErrorException;
 
 namespace Execution;
 
-public sealed class AstEvaluator(TextWriter output)
+public sealed class AstEvaluator(TextReader input, TextWriter output)
     : IAstVisitor
 {
+    private readonly TextReader _input = input ?? throw new ArgumentNullException(nameof(input));
     private readonly TextWriter _output = output ?? throw new ArgumentNullException(nameof(output));
     private readonly Stack<int> _values = new();
 
@@ -126,6 +127,8 @@ public sealed class AstEvaluator(TextWriter output)
 
         int result = node.Name switch
         {
+            "read" => ReadInteger(node.Position),
+
             "abs" => CheckedResult(
                 Math.Abs((long)_values.Pop()), "abs", node.Position),
 
@@ -133,8 +136,8 @@ public sealed class AstEvaluator(TextWriter output)
 
             "max" => EvaluateMinMax(isMinimum: false),
 
-            _ => throw new NotSupportedException(
-                $"Function '{node.Name}' is not supported"),
+            _ => throw new InvalidOperationException(
+                $"Unexpected function '{node.Name}'"),
         };
 
         _values.Push(result);
@@ -175,5 +178,58 @@ public sealed class AstEvaluator(TextWriter output)
         return isMinimum
             ? Math.Min(first, second)
             : Math.Max(first, second);
+    }
+
+    private static bool IsIntegerText(string text)
+    {
+        if (text.Length == 0)
+        {
+            return false;
+        }
+
+        int start = text[0] is '+' or '-' ? 1 : 0;
+
+        if (start == text.Length)
+        {
+            return false;
+        }
+
+        for (int i = start; i < text.Length; i++)
+        {
+            if (!char.IsAsciiDigit(text[i]))
+            {
+                return false;
+            }
+        }
+
+        return true;
+    }
+
+    private int ReadInteger(SourcePosition position)
+    {
+        string? line = _input.ReadLine();
+
+        if (line is null)
+        {
+            throw new RuntimeError(
+                "read(): unexpected end of input",
+                position);
+        }
+
+        string text = line.Trim(' ', '\t', '\n', '\r', '\f');
+
+        if (!IsIntegerText(text)
+            || !int.TryParse(
+                text,
+                NumberStyles.AllowLeadingSign,
+                CultureInfo.InvariantCulture,
+                out int value))
+        {
+            throw new RuntimeError(
+                "read(): input line is not a valid 32-bit integer",
+                position);
+        }
+
+        return value;
     }
 }
