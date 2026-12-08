@@ -1,109 +1,139 @@
 using System.Globalization;
 
+using Ast;
+
+using Ast.Declarations;
+
+using Ast.Expressions;
+
+using Ast.Statements;
+
 using Lexing;
 
 using static Diagnostics.ErrorException;
 
 namespace Parsing;
 
-public class Parser(string source, TextReader input, TextWriter output)
+public class Parser(string source)
 {
     private const long MinIntMagnitude = 2147483648L;
     private readonly Lexer _lexer = new(source ?? throw new ArgumentNullException(nameof(source)));
-    private readonly TextReader _input = input ?? throw new ArgumentNullException(nameof(input));
-    private readonly TextWriter _output = output ?? throw new ArgumentNullException(nameof(output));
     private Token? _current;
 
-    public void ParseProgram()
+    public ProgramNode ParseProgram()
     {
+        Token start = Peek();
+
         Expect(TokenType.Int, "'int'");
         ExpectIdentifier("main");
         Expect(TokenType.LParen, "'('");
         Expect(TokenType.RParen, "')'");
-        ParseBlock();
+
+        BlockStatement body = ParseBlock();
+
         Expect(TokenType.Eof, "end of file");
+
+        FunctionDeclaration mainFunction = new(
+            "main",
+            TokenType.Int,
+            [],
+            body,
+            start.Position);
+
+        return new ProgramNode([mainFunction], start.Position);
     }
 
-    private void ParseBlock()
+    private BlockStatement ParseBlock()
     {
+        Token start = Peek();
+
         Expect(TokenType.LBrace, "'{'");
+
+        List<Statement> statements = [];
 
         while (!Check(TokenType.RBrace) && !Check(TokenType.Eof))
         {
-            ParseStatement();
+            statements.Add(ParseStatement());
         }
 
         Expect(TokenType.RBrace, "'}'");
+
+        return new BlockStatement(statements, start.Position);
     }
 
-    private void ParseStatement()
+    private Statement ParseStatement()
     {
         if (IsIdentifier("print"))
         {
-            ParsePrintStatement();
+            return ParsePrintStatement();
         }
-        else
-        {
-            ParseExpressionStatement();
-        }
+
+        return ParseExpressionStatement();
     }
 
-    private void ParsePrintStatement()
+    private PrintStatement ParsePrintStatement()
     {
-        Skip();
+        Token function = Advance();
+
         Expect(TokenType.LParen, "'('");
-        int value = ParseExpression();
+
+        Expression expression = ParseExpression();
+
         Expect(TokenType.RParen, "')'");
-
-        if (!Check(TokenType.Semicolon))
-        {
-            throw UnexpectedToken("';'");
-        }
-
-        _output.Write(value.ToString(CultureInfo.InvariantCulture) + "\n");
-        Skip();
-    }
-
-    private void ParseExpressionStatement()
-    {
-        _ = ParseExpression();
         Expect(TokenType.Semicolon, "';'");
+
+        return new PrintStatement(expression, function.Position);
     }
 
-    private int ParseExpression()
+    private ExpressionStatement ParseExpressionStatement()
+    {
+        Token start = Peek();
+
+        Expression expression = ParseExpression();
+
+        Expect(TokenType.Semicolon, "';'");
+
+        return new ExpressionStatement(expression, start.Position);
+    }
+
+    private Expression ParseExpression()
     {
         return ParseAdditiveExpression();
     }
 
-    private int ParseAdditiveExpression()
+    private Expression ParseAdditiveExpression()
     {
-        int left = ParseMultiplicativeExpression();
+        Expression left = ParseMultiplicativeExpression();
 
         while (Check(TokenType.Plus) || Check(TokenType.Minus))
         {
             Token op = Advance();
-            int right = ParseMultiplicativeExpression();
-            left = Apply(op, left, right);
+            Expression right = ParseMultiplicativeExpression();
+
+            left = new BinaryExpression(
+                left, op.Type, right, op.Position);
         }
 
         return left;
     }
 
-    private int ParseMultiplicativeExpression()
+    private Expression ParseMultiplicativeExpression()
     {
-        int left = ParseUnaryExpression();
+        Expression left = ParseUnaryExpression();
 
         while (Check(TokenType.Star) || Check(TokenType.Slash))
         {
             Token op = Advance();
-            int right = ParseUnaryExpression();
-            left = Apply(op, left, right);
+            Expression right = ParseUnaryExpression();
+
+            left = new BinaryExpression(
+                left, op.Type, right, op.Position);
         }
 
         return left;
     }
 
-    private int ParseUnaryExpression()
+    private Expression ParseUnaryExpression()
     {
         if (Check(TokenType.Minus))
         {
@@ -111,28 +141,34 @@ public class Parser(string source, TextReader input, TextWriter output)
 
             if (Check(TokenType.Number))
             {
-                return ParseIntegerLiteral(true);
+                return ParseIntegerLiteral(minus);
             }
 
-            return CheckedResult(-(long)ParseUnaryExpression(), minus);
+            return new UnaryExpression(
+                minus.Type,
+                ParseUnaryExpression(),
+                minus.Position);
         }
 
         return ParsePrimaryExpression();
     }
 
-    private int ParsePrimaryExpression()
+    private Expression ParsePrimaryExpression()
     {
         if (Check(TokenType.Number))
         {
-            return ParseIntegerLiteral(false);
+            return ParseIntegerLiteral();
         }
 
         if (Check(TokenType.LParen))
         {
             Skip();
-            int value = ParseExpression();
+
+            Expression expression = ParseExpression();
+
             Expect(TokenType.RParen, "')'");
-            return value;
+
+            return expression;
         }
 
         if (Check(TokenType.Identifier))
@@ -143,11 +179,15 @@ public class Parser(string source, TextReader input, TextWriter output)
         throw UnexpectedToken("expression");
     }
 
-    private int ParseIntegerLiteral(bool isNegative)
+    private Expression ParseIntegerLiteral(Token? minus = null)
     {
         Token number = Advance();
 
-        if (!long.TryParse(number.Lexeme, NumberStyles.None, CultureInfo.InvariantCulture, out long value)
+        if (!long.TryParse(
+                number.Lexeme,
+                NumberStyles.None,
+                CultureInfo.InvariantCulture,
+                out long value)
             || value > MinIntMagnitude)
         {
             throw new SyntaxError(
@@ -155,14 +195,27 @@ public class Parser(string source, TextReader input, TextWriter output)
                 number.Position);
         }
 
-        if (value == MinIntMagnitude && !isNegative)
+        if (value == MinIntMagnitude)
         {
-            throw new SyntaxError(
-                $"Integer literal '{number.Lexeme}' is allowed only as an operand of unary '-'",
-                number.Position);
+            if (minus is not Token sign)
+            {
+                throw new SyntaxError(
+                    $"Integer literal '{number.Lexeme}' is allowed only as an operand of unary '-'",
+                    number.Position);
+            }
+
+            return new IntegerLiteral(int.MinValue, sign.Position);
         }
 
-        return (int)(isNegative ? -value : value);
+        IntegerLiteral literal = new((int)value, number.Position);
+
+        if (minus is Token op)
+        {
+            return new UnaryExpression(
+                op.Type, literal, op.Position);
+        }
+
+        return literal;
     }
 
     private Token Peek()
@@ -185,47 +238,58 @@ public class Parser(string source, TextReader input, TextWriter output)
         return token;
     }
 
-    private int ParseBuiltinCall()
+    private CallExpression ParseBuiltinCall()
     {
         return Peek().Lexeme switch
         {
             "read" => ParseReadCall(),
             "abs" => ParseAbsCall(),
-            "min" => ParseMinMaxCall(isMinimum: true),
-            "max" => ParseMinMaxCall(isMinimum: false),
+            "min" or "max" => ParseMinMaxCall(),
             _ => throw UnexpectedToken("expression"),
         };
     }
 
-    private int ParseReadCall()
+    private CallExpression ParseReadCall()
     {
         Token function = Advance();
+
         Expect(TokenType.LParen, "'('");
         Expect(TokenType.RParen, "')'");
 
-        return ReadInteger(function);
+        return new CallExpression(
+            function.Lexeme, [], function.Position);
     }
 
-    private int ParseAbsCall()
+    private CallExpression ParseAbsCall()
     {
         Token function = Advance();
+
         Expect(TokenType.LParen, "'('");
-        int value = ParseExpression();
+
+        Expression argument = ParseExpression();
+
         Expect(TokenType.RParen, "')'");
 
-        return CheckedResult(Math.Abs((long)value), function);
+        return new CallExpression(
+            function.Lexeme, [argument], function.Position);
     }
 
-    private int ParseMinMaxCall(bool isMinimum)
+    private CallExpression ParseMinMaxCall()
     {
-        Skip();
+        Token function = Advance();
+
         Expect(TokenType.LParen, "'('");
-        int first = ParseExpression();
+
+        Expression first = ParseExpression();
+
         Expect(TokenType.Comma, "','");
-        int second = ParseExpression();
+
+        Expression second = ParseExpression();
+
         Expect(TokenType.RParen, "')'");
 
-        return isMinimum ? Math.Min(first, second) : Math.Max(first, second);
+        return new CallExpression(
+            function.Lexeme, [first, second], function.Position);
     }
 
     private bool Check(TokenType type)
@@ -283,90 +347,5 @@ public class Parser(string source, TextReader input, TextWriter output)
     private static string Describe(Token token)
     {
         return token.Type == TokenType.Eof ? "end of file" : $"'{token.Lexeme}'";
-    }
-
-    private static int Apply(Token op, int left, int right)
-    {
-        return op.Type switch
-        {
-            TokenType.Plus => CheckedResult((long)left + right, op),
-            TokenType.Minus => CheckedResult((long)left - right, op),
-            TokenType.Star => CheckedResult((long)left * right, op),
-            TokenType.Slash => Divide(left, right, op),
-            _ => throw new InvalidOperationException($"Unexpected operator '{op.Lexeme}'"),
-        };
-    }
-
-    private static int Divide(int left, int right, Token op)
-    {
-        if (right == 0)
-        {
-            throw new RuntimeError("Division by zero", op.Position);
-        }
-
-        return CheckedResult((long)left / right, op);
-    }
-
-    private static int CheckedResult(long result, Token token)
-    {
-        if (result < int.MinValue || result > int.MaxValue)
-        {
-            throw new RuntimeError($"Integer overflow in '{token.Lexeme}'", token.Position);
-        }
-
-        return (int)result;
-    }
-
-    private int ReadInteger(Token function)
-    {
-        string? line = _input.ReadLine();
-
-        if (line is null)
-        {
-            throw new RuntimeError(
-                "read(): unexpected end of input",
-                function.Position);
-        }
-
-        string text = line.Trim(' ', '\t', '\n', '\r', '\f');
-
-        if (!IsIntegerText(text)
-            || !int.TryParse(
-                text,
-                NumberStyles.AllowLeadingSign,
-                CultureInfo.InvariantCulture,
-                out int value))
-        {
-            throw new RuntimeError(
-                "read(): input line is not a valid 32-bit integer",
-                function.Position);
-        }
-
-        return value;
-    }
-
-    private static bool IsIntegerText(string text)
-    {
-        if (text.Length == 0)
-        {
-            return false;
-        }
-
-        int start = text[0] is '+' or '-' ? 1 : 0;
-
-        if (start == text.Length)
-        {
-            return false;
-        }
-
-        for (int i = start; i < text.Length; i++)
-        {
-            if (!char.IsAsciiDigit(text[i]))
-            {
-                return false;
-            }
-        }
-
-        return true;
     }
 }

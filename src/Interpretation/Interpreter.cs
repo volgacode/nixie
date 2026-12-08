@@ -40,7 +40,7 @@ public static class Interpreter
 
         try
         {
-            Parser parser = new(source, stdin, stdout);
+            Parser parser = new(source);
             parser.ParseProgram();
         }
         catch (SyntaxError e)
