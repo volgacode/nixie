@@ -1,8 +1,10 @@
+using Diagnostics;
+
 using Parsing;
 
-using static Parsing.ErrorException;
-
 namespace Interpretation;
+
+using static Diagnostics.ErrorException;
 
 public static class Interpreter
 {

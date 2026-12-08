@@ -2,7 +2,7 @@ using System.Globalization;
 
 using Lexing;
 
-using static Parsing.ErrorException;
+using static Diagnostics.ErrorException;
 
 namespace Parsing;
 
