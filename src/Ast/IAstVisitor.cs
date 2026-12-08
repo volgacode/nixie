@@ -9,4 +9,6 @@ public interface IAstVisitor
     void Visit(UnaryExpression node);
 
     void Visit(BinaryExpression node);
+
+    void Visit(CallExpression node);
 }
