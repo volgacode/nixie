@@ -8,12 +8,14 @@
   <Folder Name="/src/Parsing/">
     <Project Path="src/Parsing/Parsing.csproj" />
   </Folder>
-  <Folder Name="/src/" />
   <Folder Name="/src/Interpretation/">
     <Project Path="src/Interpretation/Interpretation.csproj" />
   </Folder>
   <Folder Name="/tests/" />
-    <Folder Name="/tests/InterpretationTests/">
-      <Project Path="tests/InterpretationTests/InterpretationTests.csproj" />
-    </Folder>
+  <Folder Name="/tests/InterpretationTests/">
+    <Project Path="tests/InterpretationTests/InterpretationTests.csproj" />
+  </Folder>
+  <Folder Name="/src/Ast/">
+    <Project Path="src/Ast/Ast.csproj" />
+  </Folder>
 </Solution>

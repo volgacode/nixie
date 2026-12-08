@@ -82,66 +82,66 @@ public class AcceptanceTests
         { "int main() { print(-read()); }", "5\n", "-5\n" },
     };
 
-    public static TheoryData<string, int, int, string, string> SyntaxErrorData() => new()
+    public static TheoryData<string, int, int, string> SyntaxErrorData() => new()
     {
-        { string.Empty, 1, 1, "Expected 'int' but found end of file", string.Empty },
-        { "main() { }", 1, 1, "Expected 'int' but found 'main'", string.Empty },
-        { "int foo() { }", 1, 5, "Expected 'main' but found 'foo'", string.Empty },
-        { "void main() {}", 1, 1, "Expected 'int' but found 'void'", string.Empty },
-        { "int Main() {}", 1, 5, "Expected 'main' but found 'Main'", string.Empty },
-        { "int main {}", 1, 10, "Expected '(' but found '{'", string.Empty },
-        { "int main()", 1, 11, "Expected '{' but found end of file", string.Empty },
-        { "int main(int a) { }", 1, 10, "Expected ')' but found 'int'", string.Empty },
-        { "int main() { } x", 1, 16, "Expected end of file but found 'x'", string.Empty },
-        { "int main() {} int main() {}", 1, 15, "Expected end of file but found 'int'", string.Empty },
-        { "@", 1, 1, "Unexpected character '@'", string.Empty },
-        { "int main() {} @", 1, 15, "Unexpected character '@'", string.Empty },
-        { "int main() { print(1) }", 1, 23, "Expected ';' but found '}'", string.Empty },
-        { "int main() { print(1; }", 1, 21, "Expected ')' but found ';'", string.Empty },
-        { "int main() { print(1);", 1, 23, "Expected '}' but found end of file", "1\n" },
-        { "int main() { print(1); } }", 1, 26, "Expected end of file but found '}'", "1\n" },
-        { "int main() { print(2147483648); }", 1, 20, "allowed only as an operand of unary '-'", string.Empty },
-        { "int main() { print(2147483649); }", 1, 20, "out of range", string.Empty },
-        { "int main() { print(99999999999999999999); }", 1, 20, "out of range", string.Empty },
-        { "int main() { print(); }", 1, 20, "Expected expression but found ')'", string.Empty },
-        { "int main() { print(1, 2); }", 1, 21, "Expected ')' but found ','", string.Empty },
-        { "int main() { print(1 2); }", 1, 22, "Expected ')' but found '2'", string.Empty },
-        { "int main() { print(1);; }", 1, 23, "Expected expression but found ';'", "1\n" },
-        { "int main() { print(1); print(2) }", 1, 33, "Expected ';' but found '}'", "1\n" },
-        { "int main() { print(1 @); }", 1, 22, "Unexpected character '@'", string.Empty },
-        { "int main() { 1 + ; }", 1, 18, "Expected expression but found ';'", string.Empty },
-        { "int main() { 1 + 2 }", 1, 20, "Expected ';' but found '}'", string.Empty },
-        { "int main() { print(1 - 2147483648); }", 1, 24, "allowed only as an operand of unary '-'", string.Empty },
-        { "int main() { print((1 + 2); }", 1, 27, "Expected ')' but found ';'", string.Empty },
-        { "int main() { print(1) + 2; }", 1, 23, "Expected ';' but found '+'", string.Empty },
-        { "int main() { print(*2); }", 1, 20, "Expected expression but found '*'", string.Empty },
-        { "int main() { print(2 * * 3); }", 1, 24, "Expected expression but found '*'", string.Empty },
-        { "int main() { 1 + print(2); }", 1, 18, "Expected expression but found 'print'", string.Empty },
-        { "int main() { print(1); print(1 + ); print(2); }", 1, 34, "Expected expression but found ')'", "1\n" },
-        { "int main() { print(1 + @); }", 1, 24, "Unexpected character '@'", string.Empty },
-        { "int main() { print(-(2147483648)); }", 1, 22, "allowed only as an operand of unary '-'", string.Empty },
-        { "int main() { print(+1); }", 1, 20, "Expected expression but found '+'", string.Empty },
-        { "int main() { print(-2147483649); }", 1, 21, "out of range", string.Empty },
-        { "int main() { print(0002147483648); }", 1, 20, "allowed only as an operand of unary '-'", string.Empty },
-        { "int main() { min(1); }", 1, 19, "Expected ',' but found ')'", string.Empty },
-        { "int main() { abs(); }", 1, 18, "Expected expression but found ')'", string.Empty },
-        { "int main() { foo(1); }", 1, 14, "Expected expression but found 'foo'", string.Empty },
-        { "int main() { main(); }", 1, 14, "Expected expression but found 'main'", string.Empty },
-        { "int main() { abs(1, 2); }", 1, 19, "Expected ')' but found ','", string.Empty },
-        { "int main() { max(1, 2, 3); }", 1, 22, "Expected ')' but found ','", string.Empty },
-        { "int main() { read(1); }", 1, 19, "Expected ')' but found '1'", string.Empty },
-        { "int main() { print(read(@)); }", 1, 25, "Unexpected character '@'", string.Empty },
-        { "int main() { x = 1; }", 1, 14, "Expected expression but found 'x'", string.Empty },
-        { "int main() { int x; }", 1, 14, "Expected expression but found 'int'", string.Empty },
-        { "int main() { return 0; }", 1, 14, "Expected expression but found 'return'", string.Empty },
-        { "int main() { true; }", 1, 14, "Expected expression but found 'true'", string.Empty },
-        { "int main() { if (1) { } }", 1, 14, "Expected expression but found 'if'", string.Empty },
-        { "int main() { {} }", 1, 14, "Expected expression but found '{'", string.Empty },
-        { "int main() {\n    print(1);\n    print(2)\n}", 4, 1, "Expected ';' but found '}'", "1\n" },
-        { "int main() { @ }", 1, 14, "Unexpected character '@'", string.Empty },
-        { "int main() { print(1 & 2); }", 1, 22, "expected '&&'", string.Empty },
-        { "int main() { print(1); $ }", 1, 24, "Unexpected character '$'", "1\n" },
-        { "int main() { print(1 == 1); }", 1, 22, "Expected ')' but found '=='", string.Empty },
+        { string.Empty, 1, 1, "Expected 'int' but found end of file" },
+        { "main() { }", 1, 1, "Expected 'int' but found 'main'" },
+        { "int foo() { }", 1, 5, "Expected 'main' but found 'foo'" },
+        { "void main() {}", 1, 1, "Expected 'int' but found 'void'" },
+        { "int Main() {}", 1, 5, "Expected 'main' but found 'Main'" },
+        { "int main {}", 1, 10, "Expected '(' but found '{'" },
+        { "int main()", 1, 11, "Expected '{' but found end of file" },
+        { "int main(int a) { }", 1, 10, "Expected ')' but found 'int'" },
+        { "int main() { } x", 1, 16, "Expected end of file but found 'x'" },
+        { "int main() {} int main() {}", 1, 15, "Expected end of file but found 'int'" },
+        { "@", 1, 1, "Unexpected character '@'" },
+        { "int main() {} @", 1, 15, "Unexpected character '@'" },
+        { "int main() { print(1) }", 1, 23, "Expected ';' but found '}'" },
+        { "int main() { print(1; }", 1, 21, "Expected ')' but found ';'" },
+        { "int main() { print(1);", 1, 23, "Expected '}' but found end of file" },
+        { "int main() { print(1); } }", 1, 26, "Expected end of file but found '}'" },
+        { "int main() { print(2147483648); }", 1, 20, "allowed only as an operand of unary '-'" },
+        { "int main() { print(2147483649); }", 1, 20, "out of range" },
+        { "int main() { print(99999999999999999999); }", 1, 20, "out of range" },
+        { "int main() { print(); }", 1, 20, "Expected expression but found ')'" },
+        { "int main() { print(1, 2); }", 1, 21, "Expected ')' but found ','" },
+        { "int main() { print(1 2); }", 1, 22, "Expected ')' but found '2'" },
+        { "int main() { print(1);; }", 1, 23, "Expected expression but found ';'" },
+        { "int main() { print(1); print(2) }", 1, 33, "Expected ';' but found '}'" },
+        { "int main() { print(1 @); }", 1, 22, "Unexpected character '@'" },
+        { "int main() { 1 + ; }", 1, 18, "Expected expression but found ';'" },
+        { "int main() { 1 + 2 }", 1, 20, "Expected ';' but found '}'" },
+        { "int main() { print(1 - 2147483648); }", 1, 24, "allowed only as an operand of unary '-'" },
+        { "int main() { print((1 + 2); }", 1, 27, "Expected ')' but found ';'" },
+        { "int main() { print(1) + 2; }", 1, 23, "Expected ';' but found '+'" },
+        { "int main() { print(*2); }", 1, 20, "Expected expression but found '*'" },
+        { "int main() { print(2 * * 3); }", 1, 24, "Expected expression but found '*'" },
+        { "int main() { 1 + print(2); }", 1, 18, "Expected expression but found 'print'" },
+        { "int main() { print(1); print(1 + ); print(2); }", 1, 34, "Expected expression but found ')'" },
+        { "int main() { print(1 + @); }", 1, 24, "Unexpected character '@'" },
+        { "int main() { print(-(2147483648)); }", 1, 22, "allowed only as an operand of unary '-'" },
+        { "int main() { print(+1); }", 1, 20, "Expected expression but found '+'" },
+        { "int main() { print(-2147483649); }", 1, 21, "out of range" },
+        { "int main() { print(0002147483648); }", 1, 20, "allowed only as an operand of unary '-'" },
+        { "int main() { min(1); }", 1, 19, "Expected ',' but found ')'" },
+        { "int main() { abs(); }", 1, 18, "Expected expression but found ')'" },
+        { "int main() { foo(1); }", 1, 14, "Expected expression but found 'foo'" },
+        { "int main() { main(); }", 1, 14, "Expected expression but found 'main'" },
+        { "int main() { abs(1, 2); }", 1, 19, "Expected ')' but found ','" },
+        { "int main() { max(1, 2, 3); }", 1, 22, "Expected ')' but found ','" },
+        { "int main() { read(1); }", 1, 19, "Expected ')' but found '1'" },
+        { "int main() { print(read(@)); }", 1, 25, "Unexpected character '@'" },
+        { "int main() { x = 1; }", 1, 14, "Expected expression but found 'x'" },
+        { "int main() { int x; }", 1, 14, "Expected expression but found 'int'" },
+        { "int main() { return 0; }", 1, 14, "Expected expression but found 'return'" },
+        { "int main() { true; }", 1, 14, "Expected expression but found 'true'" },
+        { "int main() { if (1) { } }", 1, 14, "Expected expression but found 'if'" },
+        { "int main() { {} }", 1, 14, "Expected expression but found '{'" },
+        { "int main() {\n    print(1);\n    print(2)\n}", 4, 1, "Expected ';' but found '}'" },
+        { "int main() { @ }", 1, 14, "Unexpected character '@'" },
+        { "int main() { print(1 & 2); }", 1, 22, "expected '&&'" },
+        { "int main() { print(1); $ }", 1, 24, "Unexpected character '$'" },
+        { "int main() { print(1 == 1); }", 1, 22, "Expected ')' but found '=='" },
     };
 
     public static TheoryData<string, string, int, int, string, string> RuntimeErrorData() => new()
@@ -195,10 +195,15 @@ public class AcceptanceTests
     {
         { "int main() { print(1); print(1 / 0); print(read()); }", "7\n", "runtime error", "1\n", "7" },
         { "int main() { @ print(read()); }", "7\n", "syntax error", string.Empty, "7" },
-        { "int main() { print(1); print(2 + ); print(read()); }", "7\n", "syntax error", "1\n", "7" },
+        { "int main() { print(1); print(2 + ); print(read()); }", "7\n", "syntax error", string.Empty, "7" },
         { "int main() { print(read(@)); }", "7\n8\n", "syntax error: Unexpected character '@'", string.Empty, "7" },
-        { "int main() { print(read()); print(2 + ); print(read()); }", "7\n8\n", "syntax error", "7\n", "8" },
-        { "int main() { print(1); @ print(read()); }", "7\n", "syntax error: Unexpected character '@'", "1\n", "7" },
+        { "int main() { print(read()); print(2 + ); print(read()); }", "7\n8\n", "syntax error", string.Empty, "7" },
+        { "int main() { print(1); @ print(read()); }", "7\n", "syntax error: Unexpected character '@'", string.Empty, "7" },
+        { "int main() { read(); } }", "7\n8\n", "syntax error", string.Empty, "7" },
+        { "int main() { print(read()); } @", "7\n8\n", "syntax error: Unexpected character '@'", string.Empty, "7" },
+        { "int main() { print(1 / 0); print(2 + ); }", "7\n", "syntax error", string.Empty, "7" },
+        { "int main() { print(1 / 0); @ }", "7\n", "syntax error: Unexpected character '@'", string.Empty, "7" },
+        { "int main() { print(read()); print(1 / 0); print(read()); }", "7\n8\n", "runtime error", "7\n", "8" },
     };
 
     [Theory]
@@ -237,12 +242,12 @@ public class AcceptanceTests
     [Theory]
     [MemberData(nameof(SyntaxErrorData))]
     public void Run_SyntaxError_ReportsPositionAndMessage(
-    string source, int line, int column, string messagePart, string expectedOutput)
+        string source, int line, int column, string messagePart)
     {
         InterpreterTestRunner.RunResult result = InterpreterTestRunner.RunSource(source);
 
         Assert.Equal(1, result.ExitCode);
-        Assert.Equal(expectedOutput, result.Output);
+        Assert.Equal(string.Empty, result.Output);
         Assert.StartsWith($"{result.SourcePath}:{line}:{column}: syntax error: ", result.Error, StringComparison.Ordinal);
         Assert.Contains(messagePart, result.Error);
     }
@@ -276,7 +281,7 @@ public class AcceptanceTests
 
     [Theory]
     [MemberData(nameof(StopsOnErrorData))]
-    public void Run_Error_StopsBeforeNextInstruction(
+    public void Run_Error_PreservesExpectedInputAndOutput(
     string source, string input, string errorKind, string expectedOutput, string nextLine)
     {
         using StringReader stdin = new(input);
