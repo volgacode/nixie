@@ -9,5 +9,7 @@
   <ItemGroup>
     <ProjectReference Include="..\Parsing\Parsing.csproj" />
     <ProjectReference Include="..\Diagnostics\Diagnostics.csproj" />
+    <ProjectReference Include="..\Execution\Execution.csproj" />
+    <ProjectReference Include="..\Ast\Ast.csproj" />
   </ItemGroup>
 </Project>
