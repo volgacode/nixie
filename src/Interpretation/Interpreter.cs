@@ -1,4 +1,8 @@
+using Ast;
+
 using Diagnostics;
+
+using Execution;
 
 using Parsing;
 
@@ -41,7 +45,10 @@ public static class Interpreter
         try
         {
             Parser parser = new(source);
-            parser.ParseProgram();
+            ProgramNode program = parser.ParseProgram();
+
+            AstEvaluator evaluator = new(stdin, stdout);
+            program.Accept(evaluator);
         }
         catch (SyntaxError e)
         {
