@@ -1,6 +1,6 @@
 using Lexing;
 
-namespace Parsing;
+namespace Diagnostics;
 
 // Стандартные конструкторы исключений не реализованы, поскольку позиция ошибки в исходном коде является обязательной.
 #pragma warning disable RCS1194

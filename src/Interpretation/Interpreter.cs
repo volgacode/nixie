@@ -1,8 +1,10 @@
+using Diagnostics;
+
 using Parsing;
 
-using static Parsing.ErrorException;
-
 namespace Interpretation;
+
+using static Diagnostics.ErrorException;
 
 public static class Interpreter
 {
@@ -38,7 +40,7 @@ public static class Interpreter
 
         try
         {
-            Parser parser = new(source, stdin, stdout);
+            Parser parser = new(source);
             parser.ParseProgram();
         }
         catch (SyntaxError e)
