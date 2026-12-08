@@ -119,8 +119,25 @@ public sealed class AstEvaluator(TextWriter output)
 
     public void Visit(CallExpression node)
     {
-        throw new NotSupportedException(
-            $"Function '{node.Name}' is not supported");
+        foreach (Expression argument in node.Arguments)
+        {
+            argument.Accept(this);
+        }
+
+        int result = node.Name switch
+        {
+            "abs" => CheckedResult(
+                Math.Abs((long)_values.Pop()), "abs", node.Position),
+
+            "min" => EvaluateMinMax(isMinimum: true),
+
+            "max" => EvaluateMinMax(isMinimum: false),
+
+            _ => throw new NotSupportedException(
+                $"Function '{node.Name}' is not supported"),
+        };
+
+        _values.Push(result);
     }
 
     private static int Divide(
@@ -148,5 +165,15 @@ public sealed class AstEvaluator(TextWriter output)
         }
 
         return (int)result;
+    }
+
+    private int EvaluateMinMax(bool isMinimum)
+    {
+        int second = _values.Pop();
+        int first = _values.Pop();
+
+        return isMinimum
+            ? Math.Min(first, second)
+            : Math.Max(first, second);
     }
 }
