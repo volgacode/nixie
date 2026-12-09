@@ -7,8 +7,7 @@ public sealed class BlockStatement(
     SourcePosition position)
     : Statement(position)
 {
-    public IReadOnlyList<Statement> Statements { get; } =
-        Array.AsReadOnly(statements.ToArray());
+    public IReadOnlyList<Statement> Statements { get; } = statements;
 
     public override void Accept(IAstVisitor visitor)
     {

@@ -10,8 +10,7 @@ public sealed class CallExpression(
 {
     public string Name { get; } = name;
 
-    public IReadOnlyList<Expression> Arguments { get; } =
-        Array.AsReadOnly(arguments.ToArray());
+    public IReadOnlyList<Expression> Arguments { get; } = arguments;
 
     public override void Accept(IAstVisitor visitor)
     {

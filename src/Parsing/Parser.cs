@@ -1,13 +1,9 @@
 using System.Globalization;
 
 using Ast;
-
 using Ast.Declarations;
-
 using Ast.Expressions;
-
 using Ast.Statements;
-
 using Lexing;
 
 using static Diagnostics.ErrorException;
@@ -17,7 +13,7 @@ namespace Parsing;
 public class Parser(string source)
 {
     private const long MinIntMagnitude = 2147483648L;
-    private readonly Lexer _lexer = new(source ?? throw new ArgumentNullException(nameof(source)));
+    private readonly Lexer _lexer = new(source);
     private Token? _current;
 
     public ProgramNode ParseProgram()
@@ -240,56 +236,34 @@ public class Parser(string source)
 
     private CallExpression ParseBuiltinCall()
     {
-        return Peek().Lexeme switch
+        int argumentCount = Peek().Lexeme switch
         {
-            "read" => ParseReadCall(),
-            "abs" => ParseAbsCall(),
-            "min" or "max" => ParseMinMaxCall(),
+            "read" => 0,
+            "abs" => 1,
+            "min" or "max" => 2,
             _ => throw UnexpectedToken("expression"),
         };
-    }
 
-    private CallExpression ParseReadCall()
-    {
-        Token function = Advance();
-
-        Expect(TokenType.LParen, "'('");
-        Expect(TokenType.RParen, "')'");
-
-        return new CallExpression(
-            function.Lexeme, [], function.Position);
-    }
-
-    private CallExpression ParseAbsCall()
-    {
         Token function = Advance();
 
         Expect(TokenType.LParen, "'('");
 
-        Expression argument = ParseExpression();
+        List<Expression> arguments = [];
+
+        for (int i = 0; i < argumentCount; i++)
+        {
+            if (i > 0)
+            {
+                Expect(TokenType.Comma, "','");
+            }
+
+            arguments.Add(ParseExpression());
+        }
 
         Expect(TokenType.RParen, "')'");
 
         return new CallExpression(
-            function.Lexeme, [argument], function.Position);
-    }
-
-    private CallExpression ParseMinMaxCall()
-    {
-        Token function = Advance();
-
-        Expect(TokenType.LParen, "'('");
-
-        Expression first = ParseExpression();
-
-        Expect(TokenType.Comma, "','");
-
-        Expression second = ParseExpression();
-
-        Expect(TokenType.RParen, "')'");
-
-        return new CallExpression(
-            function.Lexeme, [first, second], function.Position);
+            function.Lexeme, arguments, function.Position);
     }
 
     private bool Check(TokenType type)
