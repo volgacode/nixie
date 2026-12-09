@@ -1,14 +1,11 @@
 using Ast;
-
 using Diagnostics;
-
 using Execution;
-
 using Parsing;
 
-namespace Interpretation;
-
 using static Diagnostics.ErrorException;
+
+namespace Interpretation;
 
 public static class Interpreter
 {

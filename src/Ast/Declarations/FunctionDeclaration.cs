@@ -1,5 +1,4 @@
 using Ast.Statements;
-
 using Lexing;
 
 namespace Ast.Declarations;
@@ -16,8 +15,7 @@ public sealed class FunctionDeclaration(
 
     public TokenType ReturnType { get; } = returnType;
 
-    public IReadOnlyList<ParameterDeclaration> Parameters { get; } =
-        Array.AsReadOnly(parameters.ToArray());
+    public IReadOnlyList<ParameterDeclaration> Parameters { get; } = parameters;
 
     public BlockStatement Body { get; } = body;
 

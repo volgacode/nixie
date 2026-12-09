@@ -1,5 +1,4 @@
 using Ast.Declarations;
-
 using Lexing;
 
 namespace Ast;
@@ -9,8 +8,7 @@ public sealed class ProgramNode(
     SourcePosition position)
     : AstNode(position)
 {
-    public IReadOnlyList<Declaration> Declarations { get; } =
-        Array.AsReadOnly(declarations.ToArray());
+    public IReadOnlyList<Declaration> Declarations { get; } = declarations;
 
     public override void Accept(IAstVisitor visitor)
     {

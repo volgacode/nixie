@@ -4,7 +4,6 @@ using Ast;
 using Ast.Declarations;
 using Ast.Expressions;
 using Ast.Statements;
-
 using Lexing;
 
 using static Diagnostics.ErrorException;
@@ -14,8 +13,8 @@ namespace Execution;
 public sealed class AstEvaluator(TextReader input, TextWriter output)
     : IAstVisitor
 {
-    private readonly TextReader _input = input ?? throw new ArgumentNullException(nameof(input));
-    private readonly TextWriter _output = output ?? throw new ArgumentNullException(nameof(output));
+    private readonly TextReader _input = input;
+    private readonly TextWriter _output = output;
     private readonly Stack<int> _values = new();
 
     public void Visit(ProgramNode node)
@@ -143,10 +142,7 @@ public sealed class AstEvaluator(TextReader input, TextWriter output)
         _values.Push(result);
     }
 
-    private static int Divide(
-    int left,
-    int right,
-    SourcePosition position)
+    private static int Divide(int left, int right, SourcePosition position)
     {
         if (right == 0)
         {
@@ -156,10 +152,7 @@ public sealed class AstEvaluator(TextReader input, TextWriter output)
         return CheckedResult((long)left / right, "/", position);
     }
 
-    private static int CheckedResult(
-    long result,
-    string operation,
-    SourcePosition position)
+    private static int CheckedResult(long result, string operation, SourcePosition position)
     {
         if (result < int.MinValue || result > int.MaxValue)
         {
