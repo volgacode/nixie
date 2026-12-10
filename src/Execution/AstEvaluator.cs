@@ -265,7 +265,8 @@ public sealed class AstEvaluator(TextReader input, TextWriter output)
             {
                 "inputInt" => count == 0,
                 "min" or "max" => count > 0,
-                _ => count == 1,
+                "abs" or "printInt" => count == 1,
+                _ => false,
             };
 
             if (!validCount)
