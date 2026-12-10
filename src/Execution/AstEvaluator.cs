@@ -142,6 +142,31 @@ public sealed class AstEvaluator(TextReader input, TextWriter output)
         _values.Push(result);
     }
 
+    public void Visit(VariableDeclaration node)
+    {
+        throw new NotImplementedException();
+    }
+
+    public void Visit(DeclarationStatement node)
+    {
+        throw new NotImplementedException();
+    }
+
+    public void Visit(AssignmentStatement node)
+    {
+        throw new NotImplementedException();
+    }
+
+    public void Visit(ReturnStatement node)
+    {
+        throw new NotImplementedException();
+    }
+
+    public void Visit(VariableExpression node)
+    {
+        throw new NotImplementedException();
+    }
+
     private static int Divide(int left, int right, SourcePosition position)
     {
         if (right == 0)

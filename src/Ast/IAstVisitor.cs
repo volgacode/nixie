@@ -12,13 +12,23 @@ public interface IAstVisitor
 
     void Visit(ParameterDeclaration node);
 
+    void Visit(VariableDeclaration node);
+
     void Visit(BlockStatement node);
+
+    void Visit(DeclarationStatement node);
+
+    void Visit(AssignmentStatement node);
+
+    void Visit(ReturnStatement node);
 
     void Visit(ExpressionStatement node);
 
     void Visit(PrintStatement node);
 
     void Visit(IntegerLiteral node);
+
+    void Visit(VariableExpression node);
 
     void Visit(UnaryExpression node);
 
