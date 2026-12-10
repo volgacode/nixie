@@ -8,7 +8,13 @@ internal sealed class CallFrame(FunctionDeclaration function)
 
     public Scope Scope { get; set; } = new();
 
-    public bool HasReturned { get; set; }
+    public bool HasReturned { get; private set; }
 
-    public int? ReturnValue { get; set; }
+    public int? ReturnValue { get; private set; }
+
+    public void Return(int? value)
+    {
+        ReturnValue = value;
+        HasReturned = true;
+    }
 }

@@ -97,6 +97,9 @@ public class AcceptanceTests
         { "int f() { return g(); } int main() { printInt(f()); } int g() { return 8; }", "8\n" },
         { "int f(int x) { return x; } int main() { printInt(10 + f(2 + f(3))); }", "15\n" },
         { "void f() { return; } int main() { f(); printInt(7); }", "7\n" },
+        { "int broken() { return unknownVariable; } int main() { printInt(42); }", "42\n" },
+        { "int main() { return 0; printInt(unknownVariable); }", string.Empty },
+        { "int main() { return 0; unknownFunction(); }", string.Empty },
     };
 
     public static TheoryData<string, string, string> ReadData() => new()
@@ -164,6 +167,9 @@ public class AcceptanceTests
         { "int main() { printInt(1 & 2); }", 1, 25, "expected '&&'" },
         { "int main() { printInt(1); $ }", 1, 27, "Unexpected character '$'" },
         { "int main() { printInt(1 == 1); }", 1, 25, "Expected ')' but found '=='" },
+        { "int main() { int x = 1; x + 1 = 2; }", 1, 31, "Expected ';' but found '='" },
+        { "int main() { int x = 1; int y = 2; x = y = 3; }", 1, 42, "Expected ';' but found '='" },
+        { "int x = 1; int main() {}", 1, 7, "Expected '(' but found '='" },
     };
 
     public static TheoryData<string, string, int, int, string, string> RuntimeErrorData() => new()
@@ -200,10 +206,10 @@ public class AcceptanceTests
         { "int main() { printInt(inputInt()); }", "+\n", 1, 23, "not a valid 32-bit integer", string.Empty },
         { "int main() { printInt(inputInt()); }", "-\n", 1, 23, "not a valid 32-bit integer", string.Empty },
         { "int foo() { }", string.Empty, 1, 1, "Entry point 'main' was not found", string.Empty },
-        { "void main() {}", string.Empty, 1, 1, "Entry point must be int main()", string.Empty },
+        { "void main() {}", string.Empty, 1, 6, "Entry point must be int main()", string.Empty },
         { "int Main() {}", string.Empty, 1, 1, "Entry point 'main' was not found", string.Empty },
-        { "int main(int a) { }", string.Empty, 1, 1, "Entry point must be int main()", string.Empty },
-        { "int main() {} int main() {}", string.Empty, 1, 15, "Duplicate function 'main'", string.Empty },
+        { "int main(int a) { }", string.Empty, 1, 5, "Entry point must be int main()", string.Empty },
+        { "int main() {} int main() {}", string.Empty, 1, 19, "Duplicate function 'main'", string.Empty },
         { "int main() { printInt(); }", string.Empty, 1, 14, "Invalid argument count for 'printInt'", string.Empty },
         { "int main() { printInt(1, 2); }", string.Empty, 1, 14, "Invalid argument count for 'printInt'", string.Empty },
         { "int main() { printInt(1) + 2; }", string.Empty, 1, 14, "A void function cannot be used as a value", string.Empty },
@@ -218,6 +224,34 @@ public class AcceptanceTests
         { "int main() { read(); }", string.Empty, 1, 14, "Unknown function 'read'", string.Empty },
         { "int main() { PrintInt(1); }", string.Empty, 1, 14, "Unknown function 'PrintInt'", string.Empty },
         { "int main() { InputInt(); }", string.Empty, 1, 14, "Unknown function 'InputInt'", string.Empty },
+        { "int main() { printInt(x); }", string.Empty, 1, 23, "Unknown variable 'x'", string.Empty },
+        { "int main() { int x = x + 1; }", string.Empty, 1, 22, "Unknown variable 'x'", string.Empty },
+        { "int main() { int x = 1; int x = 2; }", string.Empty, 1, 29, "Name 'x' is already declared", string.Empty },
+        { "int main() { int x = 1; { int x = 2; } }", string.Empty, 1, 31, "Name 'x' is already declared", string.Empty },
+        { "int main() { { int x = 1; } printInt(x); }", string.Empty, 1, 38, "Unknown variable 'x'", string.Empty },
+        { "int f() { return x; } int main() { int x = 1; printInt(f()); }", string.Empty, 1, 18, "Unknown variable 'x'", string.Empty },
+        { "int f(int x) { int x = 2; return x; } int main() { f(1); }", string.Empty, 1, 20, "Name 'x' is already declared", string.Empty },
+        { "int f(int x, int x) { return x; } int main() { f(1, 2); }", string.Empty, 1, 18, "Name 'x' is already declared", string.Empty },
+        { "int f(int x) { return x; } int main() { f(); }", string.Empty, 1, 41, "Invalid argument count for 'f'", string.Empty },
+        { "int f() { return 1; } int main() { f(2); }", string.Empty, 1, 36, "Invalid argument count for 'f'", string.Empty },
+        { "int f() { return; } int main() { f(); }", string.Empty, 1, 11, "A return value is required", string.Empty },
+        { "void f() { return 1; } int main() { f(); }", string.Empty, 1, 12, "A void function cannot return a value", string.Empty },
+        { "int f() {} int main() { printInt(f()); }", string.Empty, 1, 5, "Function 'f' did not return a value", string.Empty },
+        { "void f() {} int main() { int x = f(); }", string.Empty, 1, 34, "A void function cannot be used as a value", string.Empty },
+        { "int f() { return 1; } int f(int x) { return x; } int main() { f(); }", string.Empty, 1, 27, "Duplicate function 'f'", string.Empty },
+        { "int f() { return 1; } int main() { int f = 2; }", string.Empty, 1, 40, "Name 'f' is already declared", string.Empty },
+        { "int main() { min(); }", string.Empty, 1, 14, "Invalid argument count for 'min'", string.Empty },
+        { "int main() { max(); }", string.Empty, 1, 14, "Invalid argument count for 'max'", string.Empty },
+        { "int f() { return f(); } int main() { f(); }", string.Empty, 1, 18, "Recursive call to 'f' is not supported", string.Empty },
+        { "int f() { return g(); } int g() { return f(); } int main() { f(); }", string.Empty, 1, 42, "Recursive call to 'f' is not supported", string.Empty },
+        { "int main() { int printInt = 1; }", string.Empty, 1, 18, "Name 'printInt' is already declared", string.Empty },
+        { "int main() {} int abs(int x) { return x; }", string.Empty, 1, 19, "Duplicate function 'abs'", string.Empty },
+        { "int f(int max) { return max; } int main() { f(1); }", string.Empty, 1, 11, "Name 'max' is already declared", string.Empty },
+        { "int main() { return; }", string.Empty, 1, 14, "A return value is required", string.Empty },
+        { "void f() {} int main() { printInt(f()); }", string.Empty, 1, 35, "A void function cannot be used as a value", string.Empty },
+        { "int main() { int x = 1; x = printInt(2); }", string.Empty, 1, 29, "A void function cannot be used as a value", string.Empty },
+        { "int main() { -printInt(2); }", string.Empty, 1, 15, "A void function cannot be used as a value", string.Empty },
+        { "int main() { abs + 1; }", string.Empty, 1, 14, "Unknown variable 'abs'", string.Empty },
     };
 
     public static TheoryData<string, string> MultiLineSourceData() => new()
@@ -247,47 +281,20 @@ public class AcceptanceTests
         { "int main() { printInt(inputInt()); printInt(1 / 0); printInt(inputInt()); }", "7\n8\n", "runtime error", "7\n", "8" },
     };
 
-    public static TheoryData<string> InvalidIteration3ProgramData() => new()
-    {
-        "int main() { printInt(x); }",
-        "int main() { int x = x + 1; }",
-        "int main() { int x = 1; int x = 2; }",
-        "int main() { int x = 1; { int x = 2; } }",
-        "int main() { { int x = 1; } printInt(x); }",
-        "int f() { return x; } int main() { int x = 1; printInt(f()); }",
-        "int f(int x) { int x = 2; return x; } int main() { f(1); }",
-        "int f(int x, int x) { return x; } int main() { f(1, 2); }",
-        "int main() { int x = 1; x + 1 = 2; }",
-        "int main() { int x = 1; int y = 2; x = y = 3; }",
-        "int x = 1; int main() {}",
-        "int f(int x) { return x; } int main() { f(); }",
-        "int f() { return 1; } int main() { f(2); }",
-        "int f() { return; } int main() { f(); }",
-        "void f() { return 1; } int main() { f(); }",
-        "int f() {} int main() { printInt(f()); }",
-        "void f() {} int main() { int x = f(); }",
-        "int f() { return 1; } int f(int x) { return x; } int main() { f(); }",
-        "int f() { return 1; } int main() { int f = 2; }",
-        "int main() { min(); }",
-        "int main() { max(); }",
-        "int f() { return f(); } int main() { f(); }",
-        "int f() { return g(); } int g() { return f(); } int main() { f(); }",
-        "int main() { int printInt = 1; }",
-        "int main() {} int abs(int x) { return x; }",
-        "int f(int max) { return max; } int main() { f(1); }",
-        "int main() { return; }",
-        "void f() {} int main() { printInt(f()); }",
-        "int main() { int x = 1; x = printInt(2); }",
-        "int main() { -printInt(2); }",
-        "int main() { abs + 1; }",
-    };
-
     public static TheoryData<string, int, string> ExitCodeData() => new()
     {
+        { "int main() { return 0; }", 0, string.Empty },
         { "int main() { return 1; }", 1, string.Empty },
         { "int main() { printInt(4); return 2; }", 2, "4\n" },
         { "int main() { { return 7; } printInt(2); }", 7, string.Empty },
         { "int main() { return f(); } int f() { return 9; }", 9, string.Empty },
+        { "int main() { return 255; }", 255, string.Empty },
+        { "int main() { return 256; }", 0, string.Empty },
+        { "int main() { return 257; }", 1, string.Empty },
+        { "int main() { return -1; }", 255, string.Empty },
+        { "int main() { return -256; }", 0, string.Empty },
+        { "int main() { return -2147483648; }", 0, string.Empty },
+        { "int main() { return 2147483647; }", 255, string.Empty },
     };
 
     [Theory]
@@ -387,18 +394,5 @@ public class AcceptanceTests
         Assert.Equal(expectedOutput, result.Output);
         Assert.Contains(errorKind, result.Error);
         Assert.Equal(nextLine, stdin.ReadLine());
-    }
-
-    [Theory]
-    [MemberData(nameof(InvalidIteration3ProgramData))]
-    public void Run_InvalidIteration3Program_ReportsError(string source)
-    {
-        InterpreterTestRunner.RunResult result = InterpreterTestRunner.RunSource(source);
-
-        Assert.Equal(1, result.ExitCode);
-        Assert.Equal(string.Empty, result.Output);
-        Assert.NotEmpty(result.Error);
-        Assert.StartsWith($"{result.SourcePath}:", result.Error, StringComparison.Ordinal);
-        Assert.Contains(" error: ", result.Error);
     }
 }

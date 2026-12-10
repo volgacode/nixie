@@ -4,14 +4,14 @@ namespace Ast.Expressions;
 
 public sealed class BinaryExpression(
     Expression left,
-    TokenType @operator,
+    BinaryOperator @operator,
     Expression right,
     SourcePosition position)
     : Expression(position)
 {
     public Expression Left { get; } = left;
 
-    public TokenType Operator { get; } = @operator;
+    public BinaryOperator Operator { get; } = @operator;
 
     public Expression Right { get; } = right;
 

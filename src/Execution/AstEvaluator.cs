@@ -48,7 +48,7 @@ public sealed class AstEvaluator(TextReader input, TextWriter output)
             throw new RuntimeError("Entry point 'main' was not found", node.Position);
         }
 
-        if (main.ReturnType != TokenType.Int || main.Parameters.Count != 0)
+        if (main.ReturnType != AstType.Int || main.Parameters.Count != 0)
         {
             throw new RuntimeError("Entry point must be int main()", main.Position);
         }
@@ -104,12 +104,14 @@ public sealed class AstEvaluator(TextReader input, TextWriter output)
     {
         CallFrame frame = CurrentFrame;
 
-        if (frame.Function.ReturnType == TokenType.Void)
+        if (frame.Function.ReturnType == AstType.Void)
         {
             if (node.Expression is not null)
             {
                 throw new RuntimeError("A void function cannot return a value", node.Position);
             }
+
+            frame.Return(null);
         }
         else
         {
@@ -118,10 +120,8 @@ public sealed class AstEvaluator(TextReader input, TextWriter output)
                 throw new RuntimeError("A return value is required", node.Position);
             }
 
-            frame.ReturnValue = EvaluateValue(node.Expression);
+            frame.Return(EvaluateValue(node.Expression));
         }
-
-        frame.HasReturned = true;
     }
 
     public void Visit(ExpressionStatement node)
@@ -154,7 +154,7 @@ public sealed class AstEvaluator(TextReader input, TextWriter output)
 
         int result = node.Operator switch
         {
-            TokenType.Minus => CheckedResult(
+            UnaryOperator.Negate => CheckedResult(
                 -(long)operand, "-", node.Position),
 
             _ => throw new InvalidOperationException(
@@ -174,16 +174,16 @@ public sealed class AstEvaluator(TextReader input, TextWriter output)
 
         int result = node.Operator switch
         {
-            TokenType.Plus => CheckedResult(
+            BinaryOperator.Add => CheckedResult(
                 (long)left + right, "+", node.Position),
 
-            TokenType.Minus => CheckedResult(
+            BinaryOperator.Subtract => CheckedResult(
                 (long)left - right, "-", node.Position),
 
-            TokenType.Star => CheckedResult(
+            BinaryOperator.Multiply => CheckedResult(
                 (long)left * right, "*", node.Position),
 
-            TokenType.Slash => Divide(
+            BinaryOperator.Divide => Divide(
                 left, right, node.Position),
 
             _ => throw new InvalidOperationException(
@@ -279,7 +279,7 @@ public sealed class AstEvaluator(TextReader input, TextWriter output)
             throw new RuntimeError($"Invalid argument count for '{node.Name}'", node.Position);
         }
 
-        EnsureValueAllowed(function.ReturnType == TokenType.Void, allowVoid, node.Position);
+        EnsureValueAllowed(function.ReturnType == AstType.Void, allowVoid, node.Position);
         return InvokeFunction(function, EvaluateArguments(node), node.Position);
     }
 
@@ -326,7 +326,7 @@ public sealed class AstEvaluator(TextReader input, TextWriter output)
 
             function.Accept(this);
 
-            if (function.ReturnType == TokenType.Void)
+            if (function.ReturnType == AstType.Void)
             {
                 return null;
             }

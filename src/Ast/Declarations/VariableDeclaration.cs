@@ -6,14 +6,14 @@ namespace Ast.Declarations;
 
 public sealed class VariableDeclaration(
     string name,
-    TokenType variableType,
+    AstType variableType,
     Expression initializer,
     SourcePosition position)
     : Declaration(position)
 {
     public string Name { get; } = name;
 
-    public TokenType VariableType { get; } = variableType;
+    public AstType VariableType { get; } = variableType;
 
     public Expression Initializer { get; } = initializer;
 

@@ -17,6 +17,8 @@ public class Parser(string source)
     private readonly Lexer _lexer = new(source);
     private Token? _current;
 
+    private Token? _next;
+
     public ProgramNode ParseProgram()
     {
         Token start = Peek();
@@ -32,21 +34,19 @@ public class Parser(string source)
         return new ProgramNode(declarations, start.Position);
     }
 
-    private Token ParseDataType()
+    private AstType ParseDataType()
     {
-        if (!Check(TokenType.Int))
-        {
-            throw UnexpectedToken("'int'");
-        }
+        Expect(TokenType.Int, "'int'");
 
-        return Advance();
+        return AstType.Int;
     }
 
-    private Token ParseReturnType()
+    private AstType ParseReturnType()
     {
         if (Check(TokenType.Void))
         {
-            return Advance();
+            Skip();
+            return AstType.Void;
         }
 
         if (!Check(TokenType.Int))
@@ -59,7 +59,7 @@ public class Parser(string source)
 
     private FunctionDeclaration ParseFunctionDeclaration()
     {
-        Token returnType = ParseReturnType();
+        AstType returnType = ParseReturnType();
         Token name = ExpectIdentifier();
 
         Expect(TokenType.LParen, "'('");
@@ -73,7 +73,7 @@ public class Parser(string source)
         BlockStatement body = ParseBlock();
 
         return new FunctionDeclaration(
-            name.Lexeme, returnType.Type, parameters, body, returnType.Position);
+            name.Lexeme, returnType, parameters, body, name.Position);
     }
 
     private List<ParameterDeclaration> ParseParameterList()
@@ -91,10 +91,11 @@ public class Parser(string source)
 
     private ParameterDeclaration ParseParameter()
     {
-        Token type = ParseDataType();
+        AstType type = ParseDataType();
         Token name = ExpectIdentifier();
 
-        return new ParameterDeclaration(name.Lexeme, type.Type, name.Position);
+        return new ParameterDeclaration(
+            name.Lexeme, type, name.Position);
     }
 
     private BlockStatement ParseBlock()
@@ -122,13 +123,15 @@ public class Parser(string source)
             TokenType.LBrace => ParseBlock(),
             TokenType.Int => new DeclarationStatement(ParseVariableDeclaration()),
             TokenType.Return => ParseReturnStatement(),
-            _ => ParseExpressionOrAssignmentStatement(),
+            TokenType.Identifier when PeekNext().Type == TokenType.Assign
+                => ParseAssignmentStatement(),
+            _ => ParseExpressionStatement(),
         };
     }
 
     private VariableDeclaration ParseVariableDeclaration()
     {
-        Token type = ParseDataType();
+        AstType type = ParseDataType();
         Token name = ExpectIdentifier();
 
         Expect(TokenType.Assign, "'='");
@@ -137,7 +140,7 @@ public class Parser(string source)
 
         Expect(TokenType.Semicolon, "';'");
 
-        return new VariableDeclaration(name.Lexeme, type.Type, initializer, type.Position);
+        return new VariableDeclaration(name.Lexeme, type, initializer, name.Position);
     }
 
     private ReturnStatement ParseReturnStatement()
@@ -150,31 +153,29 @@ public class Parser(string source)
         return new ReturnStatement(expression, start.Position);
     }
 
-    private Statement ParseExpressionOrAssignmentStatement()
+    private AssignmentStatement ParseAssignmentStatement()
     {
-        Token start = Peek();
-        Expression expression = ParseExpression();
+        Token identifier = ExpectIdentifier();
 
-        if (Check(TokenType.Assign))
-        {
-            if (start.Type != TokenType.Identifier || expression is not VariableExpression variable)
-            {
-                throw new SyntaxError(
-                    "Assignment target must be an identifier without parentheses",
-                    start.Position);
-            }
+        Expect(TokenType.Assign, "'='");
 
-            Skip();
-            Expression value = ParseExpression();
-
-            Expect(TokenType.Semicolon, "';'");
-
-            return new AssignmentStatement(variable.Name, value, start.Position);
-        }
+        Expression value = ParseExpression();
 
         Expect(TokenType.Semicolon, "';'");
 
-        return new ExpressionStatement(expression, start.Position);
+        return new AssignmentStatement(
+            identifier.Lexeme, value, identifier.Position);
+    }
+
+    private ExpressionStatement ParseExpressionStatement()
+    {
+        SourcePosition position = Peek().Position;
+
+        Expression expression = ParseExpression();
+
+        Expect(TokenType.Semicolon, "';'");
+
+        return new ExpressionStatement(expression, position);
     }
 
     private Expression ParseExpression()
@@ -189,10 +190,15 @@ public class Parser(string source)
         while (Check(TokenType.Plus) || Check(TokenType.Minus))
         {
             Token op = Advance();
+
+            BinaryOperator operation = op.Type == TokenType.Plus
+                ? BinaryOperator.Add
+                : BinaryOperator.Subtract;
+
             Expression right = ParseMultiplicativeExpression();
 
             left = new BinaryExpression(
-                left, op.Type, right, op.Position);
+                left, operation, right, op.Position);
         }
 
         return left;
@@ -205,10 +211,15 @@ public class Parser(string source)
         while (Check(TokenType.Star) || Check(TokenType.Slash))
         {
             Token op = Advance();
+
+            BinaryOperator operation = op.Type == TokenType.Star
+                ? BinaryOperator.Multiply
+                : BinaryOperator.Divide;
+
             Expression right = ParseUnaryExpression();
 
             left = new BinaryExpression(
-                left, op.Type, right, op.Position);
+                left, operation, right, op.Position);
         }
 
         return left;
@@ -226,7 +237,7 @@ public class Parser(string source)
             }
 
             return new UnaryExpression(
-                minus.Type,
+                UnaryOperator.Negate,
                 ParseUnaryExpression(),
                 minus.Position);
         }
@@ -293,7 +304,7 @@ public class Parser(string source)
         if (minus is Token op)
         {
             return new UnaryExpression(
-                op.Type, literal, op.Position);
+                UnaryOperator.Negate, literal, op.Position);
         }
 
         return literal;
@@ -340,11 +351,21 @@ public class Parser(string source)
 
     private Token Peek()
     {
-        if (_current is Token current)
-        {
-            return current;
-        }
+        _current ??= ReadToken();
 
+        return _current.Value;
+    }
+
+    private Token PeekNext()
+    {
+        _ = Peek();
+        _next ??= ReadToken();
+
+        return _next.Value;
+    }
+
+    private Token ReadToken()
+    {
         Token token = _lexer.NextToken();
 
         if (token.Type == TokenType.Error)
@@ -354,7 +375,6 @@ public class Parser(string source)
                 token.Position);
         }
 
-        _current = token;
         return token;
     }
 
@@ -371,7 +391,10 @@ public class Parser(string source)
     private Token Advance()
     {
         Token token = Peek();
-        _current = null;
+
+        _current = _next;
+        _next = null;
+
         return token;
     }
 
