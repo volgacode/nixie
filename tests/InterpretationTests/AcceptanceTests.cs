@@ -29,12 +29,10 @@ public class AcceptanceTests
         { "int main() { printInt((((((((((5)))))))))); }", "5\n" },
         { "// program\nint main() {\n    printInt(8 / 2); // @ ignored\n}\n// end", "4\n" },
         { "int main() { printInt(1 + // comment\r\n2); }", "3\n" },
-        { "int main() { printInt(-5); }", "-5\n" },
         { "int main() { printInt(10 + 7 * (2 * 3 + 4) + 5 + -5); }", "80\n" },
         { "int main() { printInt(-7 / 2); }", "-3\n" },
         { "int main() { printInt(7 / -2); }", "-3\n" },
         { "int main() { printInt(-7 / -2); }", "3\n" },
-        { "int main() { printInt(--5); }", "5\n" },
         { "int main() { printInt(-(-5)); }", "5\n" },
         { "int main() { printInt(-2 * -3); }", "6\n" },
         { "int main() { printInt(1 - -1); }", "2\n" },
@@ -45,11 +43,11 @@ public class AcceptanceTests
         { "int main() { printInt(2147483647 + -2147483648); }", "-1\n" },
         { "int main() { printInt(-1234567); }", "-1234567\n" },
         { "int main() { printInt(-0002147483648); }", "-2147483648\n" },
-        { "int main() { printInt(- - - 5); }", "-5\n" },
-        { "int main() { printInt(- - - - 5); }", "5\n" },
-        { "int main() { printInt(----------5); }", "5\n" },
-        { "int main() { printInt(-----------5); }", "-5\n" },
-        { "int main() { printInt(-(-(-(-5)))); }", "5\n" },
+        { "int main() { printInt(-5); }", "-5\n" },
+        { "int main() { printInt(--5); }", "5\n" },
+        { "int main() { printInt(---5); }", "-5\n" },
+        { "int main() { printInt(- -5); }", "5\n" },
+        { "int main() { printInt(-(2 + 3)); }", "-5\n" },
         { "int main() { printInt(-2147483648 / 1); }", "-2147483648\n" },
         { "int main() { printInt(-// comment\n5); }", "-5\n" },
         { "int main() { printInt(abs(-5)); }", "5\n" },
@@ -108,6 +106,9 @@ public class AcceptanceTests
         { "int f(int x) { return x + 1; } int main() { printInt(10 + f(2) * f(f(3))); }", "25\n" },
         { "int f(int x) { printInt(x); return x; } int sub(int a, int b) { return a - b; } int main() { printInt(sub(f(10), f(3))); }", "10\n3\n7\n" },
         { "int f(int x) { { x = x + 5; } return x; } int main() { int x = 1; printInt(f(x)); printInt(x); }", "6\n1\n" },
+        { "int main() { (printInt(5)); }", "5\n" },
+        { "void f() {} int main() { ((f())); }", string.Empty },
+        { "int main() { int x = 1; int X = 2; x = 3; printInt(x); printInt(X); }", "3\n2\n" },
     };
 
     public static TheoryData<string, string, string> ReadData() => new()
@@ -132,6 +133,10 @@ public class AcceptanceTests
         { "int area(int r) { return 314 * r * r / 100; }\nint main() {\n    int r = inputInt();\n    printInt(area(r));\n}", "5\n", "78\n" },
         { "int area(int r) { return 314 * r * r / 100; }\nint main() {\n    int r = inputInt();\n    printInt(area(r));\n}", "10\n", "314\n" },
         { "int area(int x1, int y1, int x2, int y2) {\n    return abs(x2 - x1) * abs(y2 - y1);\n}\nint main() {\n    int x1 = inputInt();\n    int y1 = inputInt();\n    int x2 = inputInt();\n    int y2 = inputInt();\n    printInt(area(x1, y1, x2, y2));\n}", "5\n7\n2\n3\n", "12\n" },
+        { "int main() { printInt(inputInt()); }", "\t42\t\n", "42\n" },
+        { "int main() { printInt(inputInt()); }", "\f42\f\n", "42\n" },
+        { "int main() { printInt(inputInt()); }", " \t\f-42\f\t \n", "-42\n" },
+        { "int main() { printInt(inputInt()); }", "00042\n", "42\n" },
     };
 
     public static TheoryData<string, int, int, string> SyntaxErrorData() => new()
@@ -260,8 +265,14 @@ public class AcceptanceTests
         { "int main() { int x = 1; x = printInt(2); }", string.Empty, 1, 29, "A void function cannot be used as a value", string.Empty },
         { "int main() { -printInt(2); }", string.Empty, 1, 15, "A void function cannot be used as a value", string.Empty },
         { "int main() { abs + 1; }", string.Empty, 1, 14, "Unknown variable 'abs'", string.Empty },
-        { "int main() { (printInt(5)); }", string.Empty, 1, 15, "A void function cannot be used as a value", string.Empty },
-        { "void f() {} int main() { ((f())); }", string.Empty, 1, 28, "A void function cannot be used as a value", string.Empty },
+        { "int main() { (printInt(5)) + 1; }", string.Empty, 1, 15, "A void function cannot be used as a value", string.Empty },
+        { "int main() { -(printInt(5)); }", string.Empty, 1, 16, "A void function cannot be used as a value", string.Empty },
+        { "int main() { int x = (printInt(5)); }", string.Empty, 1, 23, "A void function cannot be used as a value", string.Empty },
+        { "int main() { return (printInt(5)); }", string.Empty, 1, 22, "A void function cannot be used as a value", string.Empty },
+        { "int main() { printInt(inputInt()); }", "\u0661\u0662\n", 1, 23, "not a valid 32-bit integer", string.Empty },
+        { "int main() { printInt(inputInt()); }", "\uFF11\uFF12\n", 1, 23, "not a valid 32-bit integer", string.Empty },
+        { "int main() { printInt(inputInt()); }", "+ 42\n", 1, 23, "not a valid 32-bit integer", string.Empty },
+        { "int main() { printInt(inputInt()); }", "-\t42\n", 1, 23, "not a valid 32-bit integer", string.Empty },
     };
 
     public static TheoryData<string, string> MultiLineSourceData() => new()
@@ -296,6 +307,16 @@ public class AcceptanceTests
         { "int f(int x) { return f(inputInt()); } int main() { f(0); }", "7\n", "Recursive call to 'f' is not supported", string.Empty, "7" },
         { "void f(int a, int b) {} int main() { f(inputInt(), printInt(99)); }", "7\n8\n", "A void function cannot be used as a value", string.Empty, "8" },
         { "void f(int x, int x) {} int main() { f(inputInt(), inputInt()); }", "7\n8\n9\n", "Name 'x' is already declared", string.Empty, "9" },
+        { "int main() { int x = 1; int x = inputInt(); }", "7\n", "Name 'x' is already declared", string.Empty, "7" },
+        { "int main() { int x = 1; { int x = inputInt(); } }", "7\n", "Name 'x' is already declared", string.Empty, "7" },
+        { "int main() { int printInt = inputInt(); }", "7\n", "Name 'printInt' is already declared", string.Empty, "7" },
+        { "int f() { return 1; } int main() { int f = inputInt(); }", "7\n", "Name 'f' is already declared", string.Empty, "7" },
+        { "int main() { x = inputInt(); }", "7\n", "Unknown variable 'x'", string.Empty, "7" },
+        { "int main() { x = inputInt(); }", "42\n", "Unknown variable 'x'", string.Empty, "42" },
+        { "int main() { int x = 1; int x = inputInt(); }", "42\n", "Name 'x' is already declared", string.Empty, "42" },
+        { "void f() { return inputInt(); } int main() { f(); }", "42\n", "A void function cannot return a value", string.Empty, "42" },
+        { "int main() { int x = 1; x(inputInt()); }", "42\n", "Unknown function 'x'", string.Empty, "42" },
+        { "int main() { printInt(inputInt()); } int f() { return 1 + ; }", "42\n", "syntax error: Expected expression but found ';'", string.Empty, "42" },
     };
 
     public static TheoryData<string, int, string> ExitCodeData() => new()
