@@ -15,7 +15,7 @@ public sealed class FunctionDeclaration(
 
     public AstType ReturnType { get; } = returnType;
 
-    public IReadOnlyList<ParameterDeclaration> Parameters { get; } = parameters;
+    public IReadOnlyList<ParameterDeclaration> Parameters { get; } = Array.AsReadOnly(parameters.ToArray());
 
     public BlockStatement Body { get; } = body;
 

@@ -8,7 +8,7 @@ public sealed class ProgramNode(
     SourcePosition position)
     : AstNode(position)
 {
-    public IReadOnlyList<Declaration> Declarations { get; } = declarations;
+    public IReadOnlyList<Declaration> Declarations { get; } = Array.AsReadOnly(declarations.ToArray());
 
     public override void Accept(IAstVisitor visitor)
     {
