@@ -15,6 +15,8 @@ public static class Interpreter
     private const int ExitProgramError = 1;
     private const int ExitUsageError = 2;
 
+    private const int ExitCodeMask = 0xFF;
+
     public static int Main(string[] args)
     {
         return Run(args, Console.In, Console.Out, Console.Error);
@@ -49,7 +51,7 @@ public static class Interpreter
             AstEvaluator evaluator = new(stdin, stdout);
             program.Accept(evaluator);
             stdout.Flush();
-            return evaluator.ExitCode;
+            return evaluator.ExitCode & ExitCodeMask;
         }
         catch (SyntaxError e)
         {

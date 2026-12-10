@@ -284,10 +284,18 @@ public class AcceptanceTests
 
     public static TheoryData<string, int, string> ExitCodeData() => new()
     {
+        { "int main() { return 0; }", 0, string.Empty },
         { "int main() { return 1; }", 1, string.Empty },
         { "int main() { printInt(4); return 2; }", 2, "4\n" },
         { "int main() { { return 7; } printInt(2); }", 7, string.Empty },
         { "int main() { return f(); } int f() { return 9; }", 9, string.Empty },
+        { "int main() { return 255; }", 255, string.Empty },
+        { "int main() { return 256; }", 0, string.Empty },
+        { "int main() { return 257; }", 1, string.Empty },
+        { "int main() { return -1; }", 255, string.Empty },
+        { "int main() { return -256; }", 0, string.Empty },
+        { "int main() { return -2147483648; }", 0, string.Empty },
+        { "int main() { return 2147483647; }", 255, string.Empty },
     };
 
     [Theory]
