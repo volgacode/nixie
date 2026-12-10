@@ -97,6 +97,9 @@ public class AcceptanceTests
         { "int f() { return g(); } int main() { printInt(f()); } int g() { return 8; }", "8\n" },
         { "int f(int x) { return x; } int main() { printInt(10 + f(2 + f(3))); }", "15\n" },
         { "void f() { return; } int main() { f(); printInt(7); }", "7\n" },
+        { "int broken() { return unknownVariable; } int main() { printInt(42); }", "42\n" },
+        { "int main() { return 0; printInt(unknownVariable); }", string.Empty },
+        { "int main() { return 0; unknownFunction(); }", string.Empty },
     };
 
     public static TheoryData<string, string, string> ReadData() => new()
