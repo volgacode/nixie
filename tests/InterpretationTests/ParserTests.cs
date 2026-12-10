@@ -229,9 +229,7 @@ public class ParserTests
             Assert.IsType<DeclarationStatement>(
                 main.Body.Statements[0]);
 
-        VariableDeclaration declaration =
-            Assert.IsType<VariableDeclaration>(
-                statement.Declaration);
+        VariableDeclaration declaration = statement.Declaration;
 
         Assert.Equal(expectedName, declaration.Name);
         Assert.Equal(AstType.Int, declaration.VariableType);
