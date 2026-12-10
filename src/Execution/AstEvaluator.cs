@@ -110,6 +110,8 @@ public sealed class AstEvaluator(TextReader input, TextWriter output)
             {
                 throw new RuntimeError("A void function cannot return a value", node.Position);
             }
+
+            frame.Return(null);
         }
         else
         {
@@ -118,10 +120,8 @@ public sealed class AstEvaluator(TextReader input, TextWriter output)
                 throw new RuntimeError("A return value is required", node.Position);
             }
 
-            frame.ReturnValue = EvaluateValue(node.Expression);
+            frame.Return(EvaluateValue(node.Expression));
         }
-
-        frame.HasReturned = true;
     }
 
     public void Visit(ExpressionStatement node)
