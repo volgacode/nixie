@@ -5,6 +5,8 @@ using Ast.Declarations;
 using Ast.Expressions;
 using Ast.Statements;
 
+using Common;
+
 using Lexing;
 
 using static Diagnostics.ErrorException;
@@ -16,8 +18,6 @@ public class Parser(string source)
     private const long MinIntMagnitude = 2147483648L;
     private readonly Lexer _lexer = new(source);
     private Token? _current;
-
-    private Token? _next;
 
     public ProgramNode ParseProgram()
     {
@@ -123,10 +123,24 @@ public class Parser(string source)
             TokenType.LBrace => ParseBlock(),
             TokenType.Int => new DeclarationStatement(ParseVariableDeclaration()),
             TokenType.Return => ParseReturnStatement(),
-            TokenType.Identifier when PeekNext().Type == TokenType.Assign
-                => ParseAssignmentStatement(),
+            TokenType.Identifier => ParseIdentifierStatement(),
             _ => ParseExpressionStatement(),
         };
+    }
+
+    private Statement ParseIdentifierStatement()
+    {
+        Token identifier = ExpectIdentifier();
+
+        if (Check(TokenType.Assign))
+        {
+            return ParseAssignmentSuffix(identifier);
+        }
+
+        Expression expression = ParseIdentifierSuffix(identifier);
+
+        return ParseExpressionStatementTail(
+            expression, identifier.Position, startsWithIdentifier: true);
     }
 
     private VariableDeclaration ParseVariableDeclaration()
@@ -153,10 +167,8 @@ public class Parser(string source)
         return new ReturnStatement(expression, start.Position);
     }
 
-    private AssignmentStatement ParseAssignmentStatement()
+    private AssignmentStatement ParseAssignmentSuffix(Token identifier)
     {
-        Token identifier = ExpectIdentifier();
-
         Expect(TokenType.Assign, "'='");
 
         Expression value = ParseExpression();
@@ -171,11 +183,25 @@ public class Parser(string source)
     {
         SourcePosition position = Peek().Position;
 
-        Expression expression = ParseExpression();
+        Expression expression = ParseNonIdentifierUnaryExpression();
+
+        return ParseExpressionStatementTail(
+            expression, position, startsWithIdentifier: false);
+    }
+
+    private ExpressionStatement ParseExpressionStatementTail(
+    Expression left,
+    SourcePosition position,
+    bool startsWithIdentifier)
+    {
+        Expression expression = ParseMultiplicativeTail(left);
+        expression = ParseAdditiveTail(expression);
 
         Expect(TokenType.Semicolon, "';'");
 
-        return new ExpressionStatement(expression, position);
+        bool isDirectCall = startsWithIdentifier && expression is CallExpression;
+
+        return new ExpressionStatement(expression, isDirectCall, position);
     }
 
     private Expression ParseExpression()
@@ -185,8 +211,30 @@ public class Parser(string source)
 
     private Expression ParseAdditiveExpression()
     {
-        Expression left = ParseMultiplicativeExpression();
+        return ParseAdditiveTail(ParseMultiplicativeExpression());
+    }
 
+    private Expression ParseMultiplicativeTail(Expression left)
+    {
+        while (Check(TokenType.Star) || Check(TokenType.Slash))
+        {
+            Token op = Advance();
+
+            BinaryOperator operation = op.Type == TokenType.Star
+                ? BinaryOperator.Multiply
+                : BinaryOperator.Divide;
+
+            Expression right = ParseUnaryExpression();
+
+            left = new BinaryExpression(
+                left, operation, right, op.Position);
+        }
+
+        return left;
+    }
+
+    private Expression ParseAdditiveTail(Expression left)
+    {
         while (Check(TokenType.Plus) || Check(TokenType.Minus))
         {
             Token op = Advance();
@@ -206,26 +254,17 @@ public class Parser(string source)
 
     private Expression ParseMultiplicativeExpression()
     {
-        Expression left = ParseUnaryExpression();
-
-        while (Check(TokenType.Star) || Check(TokenType.Slash))
-        {
-            Token op = Advance();
-
-            BinaryOperator operation = op.Type == TokenType.Star
-                ? BinaryOperator.Multiply
-                : BinaryOperator.Divide;
-
-            Expression right = ParseUnaryExpression();
-
-            left = new BinaryExpression(
-                left, operation, right, op.Position);
-        }
-
-        return left;
+        return ParseMultiplicativeTail(ParseUnaryExpression());
     }
 
     private Expression ParseUnaryExpression()
+    {
+        return Check(TokenType.Identifier)
+            ? ParseIdentifierExpression()
+            : ParseNonIdentifierUnaryExpression();
+    }
+
+    private Expression ParseNonIdentifierUnaryExpression()
     {
         if (Check(TokenType.Minus))
         {
@@ -242,11 +281,6 @@ public class Parser(string source)
                 minus.Position);
         }
 
-        return ParsePrimaryExpression();
-    }
-
-    private Expression ParsePrimaryExpression()
-    {
         if (Check(TokenType.Number))
         {
             return ParseLiteral();
@@ -261,11 +295,6 @@ public class Parser(string source)
             Expect(TokenType.RParen, "')'");
 
             return expression;
-        }
-
-        if (Check(TokenType.Identifier))
-        {
-            return ParseIdentifierExpression();
         }
 
         throw UnexpectedToken("expression");
@@ -312,8 +341,11 @@ public class Parser(string source)
 
     private Expression ParseIdentifierExpression()
     {
-        Token identifier = ExpectIdentifier();
+        return ParseIdentifierSuffix(ExpectIdentifier());
+    }
 
+    private Expression ParseIdentifierSuffix(Token identifier)
+    {
         if (Check(TokenType.LParen))
         {
             return new CallExpression(
@@ -356,14 +388,6 @@ public class Parser(string source)
         return _current.Value;
     }
 
-    private Token PeekNext()
-    {
-        _ = Peek();
-        _next ??= ReadToken();
-
-        return _next.Value;
-    }
-
     private Token ReadToken()
     {
         Token token = _lexer.NextToken();
@@ -392,8 +416,7 @@ public class Parser(string source)
     {
         Token token = Peek();
 
-        _current = _next;
-        _next = null;
+        _current = null;
 
         return token;
     }

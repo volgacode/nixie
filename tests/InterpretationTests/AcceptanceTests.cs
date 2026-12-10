@@ -100,6 +100,10 @@ public class AcceptanceTests
         { "int broken() { return unknownVariable; } int main() { printInt(42); }", "42\n" },
         { "int main() { return 0; printInt(unknownVariable); }", string.Empty },
         { "int main() { return 0; unknownFunction(); }", string.Empty },
+        { "int main() { int x = 2147483647; x + 1 * 0; }", string.Empty },
+        { "int main() { abs(2147483647) + 1 * 0; }", string.Empty },
+        { "int main() { printInt((abs(-5))); }", "5\n" },
+        { "int g(int x) { return x * 2; } int f(int x) { return x + g(x + 1); } int main() { printInt(100 + f(3)); }", "111\n" },
     };
 
     public static TheoryData<string, string, string> ReadData() => new()
@@ -252,6 +256,8 @@ public class AcceptanceTests
         { "int main() { int x = 1; x = printInt(2); }", string.Empty, 1, 29, "A void function cannot be used as a value", string.Empty },
         { "int main() { -printInt(2); }", string.Empty, 1, 15, "A void function cannot be used as a value", string.Empty },
         { "int main() { abs + 1; }", string.Empty, 1, 14, "Unknown variable 'abs'", string.Empty },
+        { "int main() { (printInt(5)); }", string.Empty, 1, 15, "A void function cannot be used as a value", string.Empty },
+        { "void f() {} int main() { ((f())); }", string.Empty, 1, 28, "A void function cannot be used as a value", string.Empty },
     };
 
     public static TheoryData<string, string> MultiLineSourceData() => new()
@@ -279,6 +285,11 @@ public class AcceptanceTests
         { "int main() { printInt(1 / 0); printInt(2 + ); }", "7\n", "syntax error", string.Empty, "7" },
         { "int main() { printInt(1 / 0); @ }", "7\n", "syntax error: Unexpected character '@'", string.Empty, "7" },
         { "int main() { printInt(inputInt()); printInt(1 / 0); printInt(inputInt()); }", "7\n8\n", "runtime error", "7\n", "8" },
+        { "int main() { foo(inputInt()); }", "7\n", "Unknown function 'foo'", string.Empty, "7" },
+        { "int main() { abs(inputInt(), 1); }", "7\n", "Invalid argument count for 'abs'", string.Empty, "7" },
+        { "int main() { int x = printInt(inputInt()); }", "7\n", "A void function cannot be used as a value", string.Empty, "7" },
+        { "int main() { main(inputInt()); }", "7\n", "Calling 'main' is not allowed", string.Empty, "7" },
+        { "int f(int x) { return f(inputInt()); } int main() { f(0); }", "7\n", "Recursive call to 'f' is not supported", string.Empty, "7" },
     };
 
     public static TheoryData<string, int, string> ExitCodeData() => new()

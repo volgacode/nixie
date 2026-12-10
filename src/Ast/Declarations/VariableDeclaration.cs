@@ -1,6 +1,6 @@
 using Ast.Expressions;
 
-using Lexing;
+using Common;
 
 namespace Ast.Declarations;
 

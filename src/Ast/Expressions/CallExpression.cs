@@ -1,4 +1,4 @@
-using Lexing;
+using Common;
 
 namespace Ast.Expressions;
 
@@ -10,7 +10,7 @@ public sealed class CallExpression(
 {
     public string Name { get; } = name;
 
-    public IReadOnlyList<Expression> Arguments { get; } = arguments;
+    public IReadOnlyList<Expression> Arguments { get; } = Array.AsReadOnly(arguments.ToArray());
 
     public override void Accept(IAstVisitor visitor)
     {

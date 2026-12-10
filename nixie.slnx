@@ -1,4 +1,7 @@
 <Solution>
+	<Folder Name="/src/Common/">
+		<Project Path="src/Common/Common.csproj" />
+	</Folder>
 	<Folder Name="/src/Lexing/">
 		<Project Path="src/Lexing/Lexing.csproj" />
 	</Folder>

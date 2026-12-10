@@ -250,6 +250,7 @@ public class LexingTests
         { "\"line1\nline2\"", 1, 1, "Newline in string literal" },
         { "\"line1\rline2\"", 1, 1, "Newline in string literal" },
         { "\"hello", 1, 1, "Unterminated string literal" },
+        { "\U00010400", 1, 1, "Unexpected character '\U00010400'" },
     };
 
     public static TheoryData<string, int, int> EofPositionData() => new()

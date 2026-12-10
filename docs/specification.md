@@ -2,9 +2,9 @@
 
 ## 1. Введение
 
-Nixie — минималистичный императивный язык программирования со строгой статической типизацией. Синтаксис близок к C.
+Nixie — минималистичный императивный язык программирования с явным указанием типов. Синтаксис близок к C.
 
-Программа на Nixie состоит из одного файла с расширением `.nix`.
+Программа на Nixie состоит из одного файла.
 
 Особенности языка:
 
@@ -37,9 +37,15 @@ Nixie — минималистичный императивный язык пр�
 
 ### Целочисленные литералы
 
-Целочисленный литерал (`int_literal`) — последовательность десятичных цифр со значением от 0 до 2147483647. Ведущие нули допускаются.
+Целочисленный литерал (`int_literal`) — последовательность десятичных ASCII-цифр со значением от 0 до 2147483647.
 
-Унарный минус не входит в литерал. Значение 2147483648 допускается только как непосредственный операнд унарного `-`.
+Исключение: значение 2147483648 допускается только сразу после унарного `-`.
+
+Унарный `-` не входит в литерал.
+
+Ведущие нули допускаются.
+
+Проверка диапазона выполняется парсером.
 
 ### Строковые литералы
 
@@ -105,21 +111,31 @@ parameter_list = parameter, { ",", parameter } ;
 parameter = data_type, identifier ;
 
 block = "{", { statement }, "}" ;
-statement = block | variable_declaration | return_statement | assignment_statement | expression_statement ;
+statement = block | variable_declaration | return_statement | identifier_statement | expression_statement ;
+
 variable_declaration = data_type, identifier, "=", expression, ";" ;
 return_statement = "return", [ expression ], ";" ;
-assignment_statement = identifier, "=", expression, ";" ;
-expression_statement = expression, ";" ;
+
+identifier_statement = identifier, ( assignment_suffix | identifier_suffix, expression_statement_tail ) ;
+
+assignment_suffix = "=", expression, ";" ;
+expression_statement = non_identifier_unary_expression, expression_statement_tail ;
+expression_statement_tail = multiplicative_tail, additive_tail, ";" ;
 
 expression = additive_expression ;
-additive_expression = multiplicative_expression, { ( "+" | "-" ), multiplicative_expression } ;
-multiplicative_expression = unary_expression, { ( "*" | "/" ), unary_expression } ;
-unary_expression = "-", unary_expression | primary_expression ;
-primary_expression = literal | "(", expression, ")" | identifier_expression ;
+
+additive_expression = multiplicative_expression, additive_tail ;
+additive_tail = { ( "+" | "-" ), multiplicative_expression } ;
+
+multiplicative_expression = unary_expression, multiplicative_tail ;
+multiplicative_tail = { ( "*" | "/" ), unary_expression } ;
+
+unary_expression = identifier_expression | non_identifier_unary_expression ; | literal | "(", expression, ")" ;
 
 literal = int_literal ;
 
-identifier_expression = identifier, [ call_suffix ] ;
+identifier_expression = identifier, identifier_suffix ;
+identifier_suffix = [ call_suffix ] ;
 call_suffix = "(", [ argument_list ], ")" ;
 argument_list = expression, { ",", expression } ;
 ```
@@ -202,11 +218,13 @@ argument_list = expression, { ",", expression } ;
 
 ### Функции
 
-* Вызов функции с возвращаемым типом `void` допускается только в качестве самостоятельной инструкции.
+* Вызов функции с возвращаемым типом `void` допускается только в качестве самостоятельной инструкции без внешних скобок.
 * Программа должна содержать ровно одну функцию `int main()` без параметров. Выполнение начинается с неё. Вызов `main` из программы запрещён.
 * Функция имеет возвращаемый тип, имя, список параметров и тело. Список параметров может быть пустым. Каждый параметр имеет явно указанный тип и имя.
 * При вызове имя должно обозначать функцию, а количество и типы аргументов должны соответствовать параметрам (для встроенных функций — правилам их вызова).
-* Аргументы вычисляются слева направо в области видимости вызывающей функции до входа в вызываемую функцию. Параметры получают копии значений аргументов.
+* Допустимость вызова функции проверяется до вычисления её аргументов.
+* Аргументы вычисляются слева направо в области видимости вызывающей функции до входа в вызываемую функцию.
+* Параметры получают копии значений аргументов.
 * Каждый вызов имеет независимые параметры и локальные переменные. Прямые и косвенные рекурсивные вызовы не поддерживаются: нельзя войти в функцию, вызов которой ещё не завершился.
 
 ### Возврат из функции

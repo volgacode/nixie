@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using System.Globalization;
 
 using Ast;
@@ -5,7 +6,7 @@ using Ast.Declarations;
 using Ast.Expressions;
 using Ast.Statements;
 
-using Lexing;
+using Common;
 
 using static Diagnostics.ErrorException;
 
@@ -53,7 +54,7 @@ public sealed class AstEvaluator(TextReader input, TextWriter output)
             throw new RuntimeError("Entry point must be int main()", main.Position);
         }
 
-        ExitCode = InvokeFunction(main, [], main.Position) ?? 0;
+        ExitCode = InvokeFunction(main, []) ?? 0;
     }
 
     public void Visit(FunctionDeclaration node)
@@ -126,7 +127,7 @@ public sealed class AstEvaluator(TextReader input, TextWriter output)
 
     public void Visit(ExpressionStatement node)
     {
-        if (node.Expression is CallExpression call)
+        if (node.IsDirectCall && node.Expression is CallExpression call)
         {
             _ = InvokeCall(call, allowVoid: true);
         }
@@ -239,7 +240,14 @@ public sealed class AstEvaluator(TextReader input, TextWriter output)
 
     private int EvaluateValue(Expression expression)
     {
+        int previousCount = _values.Count;
+
         expression.Accept(this);
+
+        Debug.Assert(
+            _values.Count == previousCount + 1,
+            "Expression must push exactly one value onto the stack.");
+
         return _values.Pop();
     }
 
@@ -257,7 +265,8 @@ public sealed class AstEvaluator(TextReader input, TextWriter output)
             {
                 "inputInt" => count == 0,
                 "min" or "max" => count > 0,
-                _ => count == 1,
+                "abs" or "printInt" => count == 1,
+                _ => false,
             };
 
             if (!validCount)
@@ -280,7 +289,16 @@ public sealed class AstEvaluator(TextReader input, TextWriter output)
         }
 
         EnsureValueAllowed(function.ReturnType == AstType.Void, allowVoid, node.Position);
-        return InvokeFunction(function, EvaluateArguments(node), node.Position);
+
+        foreach (CallFrame activeFrame in _frames)
+        {
+            if (activeFrame.Function == function)
+            {
+                throw new RuntimeError($"Recursive call to '{function.Name}' is not supported", node.Position);
+            }
+        }
+
+        return InvokeFunction(function, EvaluateArguments(node));
     }
 
     private static void EnsureValueAllowed(bool isVoid, bool allowVoid, SourcePosition position)
@@ -303,16 +321,8 @@ public sealed class AstEvaluator(TextReader input, TextWriter output)
         return arguments;
     }
 
-    private int? InvokeFunction(FunctionDeclaration function, int[] arguments, SourcePosition position)
+    private int? InvokeFunction(FunctionDeclaration function, int[] arguments)
     {
-        foreach (CallFrame activeFrame in _frames)
-        {
-            if (activeFrame.Function == function)
-            {
-                throw new RuntimeError($"Recursive call to '{function.Name}' is not supported", position);
-            }
-        }
-
         CallFrame frame = new(function);
         _frames.Push(frame);
 
