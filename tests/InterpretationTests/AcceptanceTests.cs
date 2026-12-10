@@ -63,6 +63,36 @@ public class AcceptanceTests
         { "int main() { printInt(min(-1, -2)); }", "-2\n" },
         { "int main() { printInt(max(1 + 2, 2 * 3)); }", "6\n" },
         { "int main() { printInt(abs(min(-3, 2))); }", "3\n" },
+        { "int main() { int x = 5; printInt(x); }", "5\n" },
+        { "int main() { int x = 5; printInt(x * 2 + 3); }", "13\n" },
+        { "int main() { int x = 3; int y = x + 2; printInt(y); }", "5\n" },
+        { "int main() { int x = 1; x = 7; printInt(x); }", "7\n" },
+        { "int main() { int x = 1; x = x + 2; x = x * 3; printInt(x); }", "9\n" },
+        { "int main() { int x = -2147483648; printInt(x); }", "-2147483648\n" },
+        { "int main() { int x = 3; { int y = x + 1; printInt(y); } printInt(x); }", "4\n3\n" },
+        { "int main() { int x = 1; { x = 9; } printInt(x); }", "9\n" },
+        { "int main() { { int x = 1; printInt(x); } { int x = 2; printInt(x); } }", "1\n2\n" },
+        { "int main() { {} }", string.Empty },
+        { "int answer() { return 42; } int main() { printInt(answer()); }", "42\n" },
+        { "int subtract(int a, int b) { return a - b; } int main() { printInt(subtract(10, 3)); }", "7\n" },
+        { "void show() { printInt(8); } int main() { show(); }", "8\n" },
+        { "void show(int x) { printInt(x); } int main() { show(9); printInt(2); }", "9\n2\n" },
+        { "int change(int x) { x = 10; return x; } int main() { int x = 4; printInt(change(x)); printInt(x); }", "10\n4\n" },
+        { "int twice(int x) { return x * 2; } int main() { printInt(1 + twice(twice(3))); }", "13\n" },
+        { "int counter(int x) { int n = 0; n = n + x; return n; } int main() { printInt(counter(2)); printInt(counter(5)); }", "2\n5\n" },
+        { "int f() { int x = 9; return x; } int main() { int x = 1; printInt(f()); printInt(x); }", "9\n1\n" },
+        { "int f() { { return 7; } printInt(99); return 0; } int main() { printInt(f()); }", "7\n" },
+        { "void f() { { return; } printInt(99); } int main() { f(); printInt(1); }", "1\n" },
+        { "int main() { return 0; }", string.Empty },
+        { "int main() { printInt(1); return 0; printInt(2); }", "1\n" },
+        { "int f() { return 9; } int main() { f(); printInt(1); }", "1\n" },
+        { "int main() { min(1); printInt(min(7)); }", "7\n" },
+        { "int main() { printInt(max(-7)); }", "-7\n" },
+        { "int main() { printInt(min(9, -5, 3, 0)); }", "-5\n" },
+        { "int main() { max(1, 2, 3); printInt(max(9, 2, 3, 4)); }", "9\n" },
+        { "int f(int x) { return abs(x); } int main() { printInt(max(1, f(-8), 3) + min(2, 4, 6)); }", "10\n" },
+        { "int main() { min(1); }", string.Empty },
+        { "int main() { max(1, 2, 3); }", string.Empty },
     };
 
     public static TheoryData<string, string, string> ReadData() => new()
@@ -80,6 +110,13 @@ public class AcceptanceTests
         { "int main() { printInt(min(inputInt() - inputInt(), inputInt())); }", "10\n3\n8\n", "7\n" },
         { "int main() {\n    printInt(inputInt() * inputInt());\n    printInt(inputInt() * inputInt());\n}", "5\n8\n3\n7\n", "40\n21\n" },
         { "int main() { printInt(-inputInt()); }", "5\n", "-5\n" },
+        { "int main() { int x = inputInt(); printInt(x + 1); }", "5\n", "6\n" },
+        { "int subtract(int a, int b) { return a - b; } int main() { printInt(subtract(inputInt(), inputInt())); }", "10\n3\n", "7\n" },
+        { "int main() { printInt(min(inputInt() - inputInt(), inputInt(), inputInt())); }", "10\n3\n8\n9\n", "7\n" },
+        { "int main() { printInt(max(inputInt() - inputInt(), inputInt(), inputInt())); }", "10\n3\n6\n5\n", "7\n" },
+        { "int area(int r) { return 314 * r * r / 100; }\nint main() {\n    int r = inputInt();\n    printInt(area(r));\n}", "5\n", "78\n" },
+        { "int area(int r) { return 314 * r * r / 100; }\nint main() {\n    int r = inputInt();\n    printInt(area(r));\n}", "10\n", "314\n" },
+        { "int area(int x1, int y1, int x2, int y2) {\n    return abs(x2 - x1) * abs(y2 - y1);\n}\nint main() {\n    int x1 = inputInt();\n    int y1 = inputInt();\n    int x2 = inputInt();\n    int y2 = inputInt();\n    printInt(area(x1, y1, x2, y2));\n}", "5\n7\n2\n3\n", "12\n" },
     };
 
     public static TheoryData<string, int, int, string> SyntaxErrorData() => new()
@@ -123,20 +160,16 @@ public class AcceptanceTests
         { "int main() { printInt(+1); }", 1, 23, "Expected expression but found '+'" },
         { "int main() { printInt(-2147483649); }", 1, 24, "out of range" },
         { "int main() { printInt(0002147483648); }", 1, 23, "allowed only as an operand of unary '-'" },
-        { "int main() { min(1); }", 1, 19, "Expected ',' but found ')'" },
         { "int main() { abs(); }", 1, 18, "Expected expression but found ')'" },
         { "int main() { foo(1); }", 1, 14, "Expected expression but found 'foo'" },
         { "int main() { main(); }", 1, 14, "Expected expression but found 'main'" },
         { "int main() { abs(1, 2); }", 1, 19, "Expected ')' but found ','" },
-        { "int main() { max(1, 2, 3); }", 1, 22, "Expected ')' but found ','" },
         { "int main() { inputInt(1); }", 1, 23, "Expected ')' but found '1'" },
         { "int main() { printInt(inputInt(@)); }", 1, 32, "Unexpected character '@'" },
         { "int main() { x = 1; }", 1, 14, "Expected expression but found 'x'" },
         { "int main() { int x; }", 1, 14, "Expected expression but found 'int'" },
-        { "int main() { return 0; }", 1, 14, "Expected expression but found 'return'" },
         { "int main() { true; }", 1, 14, "Expected expression but found 'true'" },
         { "int main() { if (1) { } }", 1, 14, "Expected expression but found 'if'" },
-        { "int main() { {} }", 1, 14, "Expected expression but found '{'" },
         { "int main() {\n    printInt(1);\n    printInt(2)\n}", 4, 1, "Expected ';' but found '}'" },
         { "int main() { @ }", 1, 14, "Unexpected character '@'" },
         { "int main() { printInt(1 & 2); }", 1, 25, "expected '&&'" },
@@ -208,6 +241,31 @@ public class AcceptanceTests
         { "int main() { printInt(1 / 0); printInt(2 + ); }", "7\n", "syntax error", string.Empty, "7" },
         { "int main() { printInt(1 / 0); @ }", "7\n", "syntax error: Unexpected character '@'", string.Empty, "7" },
         { "int main() { printInt(inputInt()); printInt(1 / 0); printInt(inputInt()); }", "7\n8\n", "runtime error", "7\n", "8" },
+    };
+
+    public static TheoryData<string> InvalidIteration3ProgramData() => new()
+    {
+        "int main() { printInt(x); }",
+        "int main() { int x = x + 1; }",
+        "int main() { int x = 1; int x = 2; }",
+        "int main() { int x = 1; { int x = 2; } }",
+        "int main() { { int x = 1; } printInt(x); }",
+        "int f() { return x; } int main() { int x = 1; printInt(f()); }",
+        "int f(int x) { int x = 2; return x; } int main() { f(1); }",
+        "int f(int x, int x) { return x; } int main() { f(1, 2); }",
+        "int main() { int x = 1; x + 1 = 2; }",
+        "int main() { int x = 1; int y = 2; x = y = 3; }",
+        "int x = 1; int main() {}",
+        "int f(int x) { return x; } int main() { f(); }",
+        "int f() { return 1; } int main() { f(2); }",
+        "int f() { return; } int main() { f(); }",
+        "void f() { return 1; } int main() { f(); }",
+        "int f() {} int main() { printInt(f()); }",
+        "void f() {} int main() { int x = f(); }",
+        "int f() { return 1; } int f(int x) { return x; } int main() { f(); }",
+        "int f() { return 1; } int main() { int f = 2; }",
+        "int main() { min(); }",
+        "int main() { max(); }",
     };
 
     [Theory]
@@ -296,5 +354,18 @@ public class AcceptanceTests
         Assert.Equal(expectedOutput, result.Output);
         Assert.Contains(errorKind, result.Error);
         Assert.Equal(nextLine, stdin.ReadLine());
+    }
+
+    [Theory]
+    [MemberData(nameof(InvalidIteration3ProgramData))]
+    public void Run_InvalidIteration3Program_ReportsError(string source)
+    {
+        InterpreterTestRunner.RunResult result = InterpreterTestRunner.RunSource(source);
+
+        Assert.Equal(1, result.ExitCode);
+        Assert.Equal(string.Empty, result.Output);
+        Assert.NotEmpty(result.Error);
+        Assert.StartsWith($"{result.SourcePath}:", result.Error, StringComparison.Ordinal);
+        Assert.Contains(" error: ", result.Error);
     }
 }
