@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using System.Globalization;
 
 using Ast;
@@ -239,7 +240,14 @@ public sealed class AstEvaluator(TextReader input, TextWriter output)
 
     private int EvaluateValue(Expression expression)
     {
+        int previousCount = _values.Count;
+
         expression.Accept(this);
+
+        Debug.Assert(
+            _values.Count == previousCount + 1,
+            "Expression must push exactly one value onto the stack.");
+
         return _values.Pop();
     }
 
