@@ -103,6 +103,7 @@ public class AcceptanceTests
         { "int main() { int x = 2147483647; x + 1 * 0; }", string.Empty },
         { "int main() { abs(2147483647) + 1 * 0; }", string.Empty },
         { "int main() { printInt((abs(-5))); }", "5\n" },
+        { "int g(int x) { return x * 2; } int f(int x) { return x + g(x + 1); } int main() { printInt(100 + f(3)); }", "111\n" },
     };
 
     public static TheoryData<string, string, string> ReadData() => new()

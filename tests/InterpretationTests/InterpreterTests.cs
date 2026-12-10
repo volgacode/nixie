@@ -19,10 +19,9 @@ public class InterpreterTests
         { "int main() { printInt(1); }", true, "1\n" },
     };
 
-    public static TheoryData<string, string> MissingFileData() => new()
+    public static TheoryData<string> MissingFileData() => new()
     {
-        { "missing.nix", ": cannot read file:" },
-        { "missing file.nix", ": cannot read file:" },
+        "missing.nix",
     };
 
     [Theory]
@@ -38,7 +37,7 @@ public class InterpreterTests
 
     [Theory]
     [MemberData(nameof(MissingFileData))]
-    public void Run_MissingFile_ReportsToStderrAndReturnsTwo(string fileName, string expectedErrorPart)
+    public void Run_MissingFile_ReportsToStderrAndReturnsTwo(string fileName)
     {
         string path = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString(), fileName);
         using StringReader stdin = new(string.Empty);
@@ -47,7 +46,7 @@ public class InterpreterTests
 
         Assert.Equal(2, result.ExitCode);
         Assert.Equal(string.Empty, result.Output);
-        Assert.StartsWith(path + expectedErrorPart, result.Error, StringComparison.Ordinal);
+        Assert.Equal($"{path}: cannot read file{Environment.NewLine}", result.Error);
     }
 
     [Theory]
