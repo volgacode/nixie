@@ -3,12 +3,12 @@ using Lexing;
 namespace Ast.Expressions;
 
 public sealed class UnaryExpression(
-    TokenType @operator,
+    UnaryOperator @operator,
     Expression operand,
     SourcePosition position)
     : Expression(position)
 {
-    public TokenType Operator { get; } = @operator;
+    public UnaryOperator Operator { get; } = @operator;
 
     public Expression Operand { get; } = operand;
 

@@ -32,21 +32,19 @@ public class Parser(string source)
         return new ProgramNode(declarations, start.Position);
     }
 
-    private Token ParseDataType()
+    private AstType ParseDataType()
     {
-        if (!Check(TokenType.Int))
-        {
-            throw UnexpectedToken("'int'");
-        }
+        Expect(TokenType.Int, "'int'");
 
-        return Advance();
+        return AstType.Int;
     }
 
-    private Token ParseReturnType()
+    private AstType ParseReturnType()
     {
         if (Check(TokenType.Void))
         {
-            return Advance();
+            Skip();
+            return AstType.Void;
         }
 
         if (!Check(TokenType.Int))
@@ -59,7 +57,8 @@ public class Parser(string source)
 
     private FunctionDeclaration ParseFunctionDeclaration()
     {
-        Token returnType = ParseReturnType();
+        SourcePosition position = Peek().Position;
+        AstType returnType = ParseReturnType();
         Token name = ExpectIdentifier();
 
         Expect(TokenType.LParen, "'('");
@@ -73,7 +72,7 @@ public class Parser(string source)
         BlockStatement body = ParseBlock();
 
         return new FunctionDeclaration(
-            name.Lexeme, returnType.Type, parameters, body, returnType.Position);
+            name.Lexeme, returnType, parameters, body, position);
     }
 
     private List<ParameterDeclaration> ParseParameterList()
@@ -91,10 +90,11 @@ public class Parser(string source)
 
     private ParameterDeclaration ParseParameter()
     {
-        Token type = ParseDataType();
+        AstType type = ParseDataType();
         Token name = ExpectIdentifier();
 
-        return new ParameterDeclaration(name.Lexeme, type.Type, name.Position);
+        return new ParameterDeclaration(
+            name.Lexeme, type, name.Position);
     }
 
     private BlockStatement ParseBlock()
@@ -128,7 +128,8 @@ public class Parser(string source)
 
     private VariableDeclaration ParseVariableDeclaration()
     {
-        Token type = ParseDataType();
+        SourcePosition position = Peek().Position;
+        AstType type = ParseDataType();
         Token name = ExpectIdentifier();
 
         Expect(TokenType.Assign, "'='");
@@ -137,7 +138,8 @@ public class Parser(string source)
 
         Expect(TokenType.Semicolon, "';'");
 
-        return new VariableDeclaration(name.Lexeme, type.Type, initializer, type.Position);
+        return new VariableDeclaration(
+            name.Lexeme, type, initializer, position);
     }
 
     private ReturnStatement ParseReturnStatement()
@@ -189,10 +191,15 @@ public class Parser(string source)
         while (Check(TokenType.Plus) || Check(TokenType.Minus))
         {
             Token op = Advance();
+
+            BinaryOperator operation = op.Type == TokenType.Plus
+                ? BinaryOperator.Add
+                : BinaryOperator.Subtract;
+
             Expression right = ParseMultiplicativeExpression();
 
             left = new BinaryExpression(
-                left, op.Type, right, op.Position);
+                left, operation, right, op.Position);
         }
 
         return left;
@@ -205,10 +212,15 @@ public class Parser(string source)
         while (Check(TokenType.Star) || Check(TokenType.Slash))
         {
             Token op = Advance();
+
+            BinaryOperator operation = op.Type == TokenType.Star
+                ? BinaryOperator.Multiply
+                : BinaryOperator.Divide;
+
             Expression right = ParseUnaryExpression();
 
             left = new BinaryExpression(
-                left, op.Type, right, op.Position);
+                left, operation, right, op.Position);
         }
 
         return left;
@@ -226,7 +238,7 @@ public class Parser(string source)
             }
 
             return new UnaryExpression(
-                minus.Type,
+                UnaryOperator.Negate,
                 ParseUnaryExpression(),
                 minus.Position);
         }
@@ -293,7 +305,7 @@ public class Parser(string source)
         if (minus is Token op)
         {
             return new UnaryExpression(
-                op.Type, literal, op.Position);
+                UnaryOperator.Negate, literal, op.Position);
         }
 
         return literal;

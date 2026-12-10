@@ -5,7 +5,7 @@ namespace Ast.Declarations;
 
 public sealed class FunctionDeclaration(
     string name,
-    TokenType returnType,
+    AstType returnType,
     IReadOnlyList<ParameterDeclaration> parameters,
     BlockStatement body,
     SourcePosition position)
@@ -13,7 +13,7 @@ public sealed class FunctionDeclaration(
 {
     public string Name { get; } = name;
 
-    public TokenType ReturnType { get; } = returnType;
+    public AstType ReturnType { get; } = returnType;
 
     public IReadOnlyList<ParameterDeclaration> Parameters { get; } = parameters;
 
