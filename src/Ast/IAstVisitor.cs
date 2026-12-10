@@ -24,8 +24,6 @@ public interface IAstVisitor
 
     void Visit(ExpressionStatement node);
 
-    void Visit(PrintStatement node);
-
     void Visit(IntegerLiteral node);
 
     void Visit(VariableExpression node);

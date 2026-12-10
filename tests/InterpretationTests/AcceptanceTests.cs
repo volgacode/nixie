@@ -93,6 +93,10 @@ public class AcceptanceTests
         { "int f(int x) { return abs(x); } int main() { printInt(max(1, f(-8), 3) + min(2, 4, 6)); }", "10\n" },
         { "int main() { min(1); }", string.Empty },
         { "int main() { max(1, 2, 3); }", string.Empty },
+        { "int main() { printInt(f()); } int f() { return 7; }", "7\n" },
+        { "int f() { return g(); } int main() { printInt(f()); } int g() { return 8; }", "8\n" },
+        { "int f(int x) { return x; } int main() { printInt(10 + f(2 + f(3))); }", "15\n" },
+        { "void f() { return; } int main() { f(); printInt(7); }", "7\n" },
     };
 
     public static TheoryData<string, string, string> ReadData() => new()
@@ -121,16 +125,11 @@ public class AcceptanceTests
 
     public static TheoryData<string, int, int, string> SyntaxErrorData() => new()
     {
-        { string.Empty, 1, 1, "Expected 'int' but found end of file" },
-        { "main() { }", 1, 1, "Expected 'int' but found 'main'" },
-        { "int foo() { }", 1, 5, "Expected 'main' but found 'foo'" },
-        { "void main() {}", 1, 1, "Expected 'int' but found 'void'" },
-        { "int Main() {}", 1, 5, "Expected 'main' but found 'Main'" },
+        { string.Empty, 1, 1, "Expected 'int' or 'void' but found end of file" },
+        { "main() { }", 1, 1, "Expected 'int' or 'void' but found 'main'" },
         { "int main {}", 1, 10, "Expected '(' but found '{'" },
         { "int main()", 1, 11, "Expected '{' but found end of file" },
-        { "int main(int a) { }", 1, 10, "Expected ')' but found 'int'" },
         { "int main() { } x", 1, 16, "Expected end of file but found 'x'" },
-        { "int main() {} int main() {}", 1, 15, "Expected end of file but found 'int'" },
         { "@", 1, 1, "Unexpected character '@'" },
         { "int main() {} @", 1, 15, "Unexpected character '@'" },
         { "int main() { printInt(1) }", 1, 26, "Expected ';' but found '}'" },
@@ -140,8 +139,6 @@ public class AcceptanceTests
         { "int main() { printInt(2147483648); }", 1, 23, "allowed only as an operand of unary '-'" },
         { "int main() { printInt(2147483649); }", 1, 23, "out of range" },
         { "int main() { printInt(99999999999999999999); }", 1, 23, "out of range" },
-        { "int main() { printInt(); }", 1, 23, "Expected expression but found ')'" },
-        { "int main() { printInt(1, 2); }", 1, 24, "Expected ')' but found ','" },
         { "int main() { printInt(1 2); }", 1, 25, "Expected ')' but found '2'" },
         { "int main() { printInt(1);; }", 1, 26, "Expected expression but found ';'" },
         { "int main() { printInt(1); printInt(2) }", 1, 39, "Expected ';' but found '}'" },
@@ -150,24 +147,16 @@ public class AcceptanceTests
         { "int main() { 1 + 2 }", 1, 20, "Expected ';' but found '}'" },
         { "int main() { printInt(1 - 2147483648); }", 1, 27, "allowed only as an operand of unary '-'" },
         { "int main() { printInt((1 + 2); }", 1, 30, "Expected ')' but found ';'" },
-        { "int main() { printInt(1) + 2; }", 1, 26, "Expected ';' but found '+'" },
         { "int main() { printInt(*2); }", 1, 23, "Expected expression but found '*'" },
         { "int main() { printInt(2 * * 3); }", 1, 27, "Expected expression but found '*'" },
-        { "int main() { 1 + printInt(2); }", 1, 18, "Expected expression but found 'printInt'" },
         { "int main() { printInt(1); printInt(1 + ); printInt(2); }", 1, 40, "Expected expression but found ')'" },
         { "int main() { printInt(1 + @); }", 1, 27, "Unexpected character '@'" },
         { "int main() { printInt(-(2147483648)); }", 1, 25, "allowed only as an operand of unary '-'" },
         { "int main() { printInt(+1); }", 1, 23, "Expected expression but found '+'" },
         { "int main() { printInt(-2147483649); }", 1, 24, "out of range" },
         { "int main() { printInt(0002147483648); }", 1, 23, "allowed only as an operand of unary '-'" },
-        { "int main() { abs(); }", 1, 18, "Expected expression but found ')'" },
-        { "int main() { foo(1); }", 1, 14, "Expected expression but found 'foo'" },
-        { "int main() { main(); }", 1, 14, "Expected expression but found 'main'" },
-        { "int main() { abs(1, 2); }", 1, 19, "Expected ')' but found ','" },
-        { "int main() { inputInt(1); }", 1, 23, "Expected ')' but found '1'" },
         { "int main() { printInt(inputInt(@)); }", 1, 32, "Unexpected character '@'" },
-        { "int main() { x = 1; }", 1, 14, "Expected expression but found 'x'" },
-        { "int main() { int x; }", 1, 14, "Expected expression but found 'int'" },
+        { "int main() { int x; }", 1, 19, "Expected '=' but found ';'" },
         { "int main() { true; }", 1, 14, "Expected expression but found 'true'" },
         { "int main() { if (1) { } }", 1, 14, "Expected expression but found 'if'" },
         { "int main() {\n    printInt(1);\n    printInt(2)\n}", 4, 1, "Expected ';' but found '}'" },
@@ -175,10 +164,6 @@ public class AcceptanceTests
         { "int main() { printInt(1 & 2); }", 1, 25, "expected '&&'" },
         { "int main() { printInt(1); $ }", 1, 27, "Unexpected character '$'" },
         { "int main() { printInt(1 == 1); }", 1, 25, "Expected ')' but found '=='" },
-        { "int main() { print(1); }", 1, 14, "Expected expression but found 'print'" },
-        { "int main() { read(); }", 1, 14, "Expected expression but found 'read'" },
-        { "int main() { PrintInt(1); }", 1, 14, "Expected expression but found 'PrintInt'" },
-        { "int main() { InputInt(); }", 1, 14, "Expected expression but found 'InputInt'" },
     };
 
     public static TheoryData<string, string, int, int, string, string> RuntimeErrorData() => new()
@@ -214,6 +199,25 @@ public class AcceptanceTests
         { "int main() { printInt(inputInt()); }", "42\u2003\n", 1, 23, "not a valid 32-bit integer", string.Empty },
         { "int main() { printInt(inputInt()); }", "+\n", 1, 23, "not a valid 32-bit integer", string.Empty },
         { "int main() { printInt(inputInt()); }", "-\n", 1, 23, "not a valid 32-bit integer", string.Empty },
+        { "int foo() { }", string.Empty, 1, 1, "Entry point 'main' was not found", string.Empty },
+        { "void main() {}", string.Empty, 1, 1, "Entry point must be int main()", string.Empty },
+        { "int Main() {}", string.Empty, 1, 1, "Entry point 'main' was not found", string.Empty },
+        { "int main(int a) { }", string.Empty, 1, 1, "Entry point must be int main()", string.Empty },
+        { "int main() {} int main() {}", string.Empty, 1, 15, "Duplicate function 'main'", string.Empty },
+        { "int main() { printInt(); }", string.Empty, 1, 14, "Invalid argument count for 'printInt'", string.Empty },
+        { "int main() { printInt(1, 2); }", string.Empty, 1, 14, "Invalid argument count for 'printInt'", string.Empty },
+        { "int main() { printInt(1) + 2; }", string.Empty, 1, 14, "A void function cannot be used as a value", string.Empty },
+        { "int main() { 1 + printInt(2); }", string.Empty, 1, 18, "A void function cannot be used as a value", string.Empty },
+        { "int main() { abs(); }", string.Empty, 1, 14, "Invalid argument count for 'abs'", string.Empty },
+        { "int main() { foo(1); }", string.Empty, 1, 14, "Unknown function 'foo'", string.Empty },
+        { "int main() { main(); }", string.Empty, 1, 14, "Calling 'main' is not allowed", string.Empty },
+        { "int main() { abs(1, 2); }", string.Empty, 1, 14, "Invalid argument count for 'abs'", string.Empty },
+        { "int main() { inputInt(1); }", string.Empty, 1, 14, "Invalid argument count for 'inputInt'", string.Empty },
+        { "int main() { x = 1; }", string.Empty, 1, 14, "Unknown variable 'x'", string.Empty },
+        { "int main() { print(1); }", string.Empty, 1, 14, "Unknown function 'print'", string.Empty },
+        { "int main() { read(); }", string.Empty, 1, 14, "Unknown function 'read'", string.Empty },
+        { "int main() { PrintInt(1); }", string.Empty, 1, 14, "Unknown function 'PrintInt'", string.Empty },
+        { "int main() { InputInt(); }", string.Empty, 1, 14, "Unknown function 'InputInt'", string.Empty },
     };
 
     public static TheoryData<string, string> MultiLineSourceData() => new()
@@ -266,7 +270,36 @@ public class AcceptanceTests
         "int f() { return 1; } int main() { int f = 2; }",
         "int main() { min(); }",
         "int main() { max(); }",
+        "int f() { return f(); } int main() { f(); }",
+        "int f() { return g(); } int g() { return f(); } int main() { f(); }",
+        "int main() { int printInt = 1; }",
+        "int main() {} int abs(int x) { return x; }",
+        "int f(int max) { return max; } int main() { f(1); }",
+        "int main() { return; }",
+        "void f() {} int main() { printInt(f()); }",
+        "int main() { int x = 1; x = printInt(2); }",
+        "int main() { -printInt(2); }",
+        "int main() { abs + 1; }",
     };
+
+    public static TheoryData<string, int, string> ExitCodeData() => new()
+    {
+        { "int main() { return 1; }", 1, string.Empty },
+        { "int main() { printInt(4); return 2; }", 2, "4\n" },
+        { "int main() { { return 7; } printInt(2); }", 7, string.Empty },
+        { "int main() { return f(); } int f() { return 9; }", 9, string.Empty },
+    };
+
+    [Theory]
+    [MemberData(nameof(ExitCodeData))]
+    public void Run_MainReturnsValue_UsesExitCode(string source, int expectedExitCode, string expectedOutput)
+    {
+        InterpreterTestRunner.RunResult result = InterpreterTestRunner.RunSource(source);
+
+        Assert.Equal(expectedExitCode, result.ExitCode);
+        Assert.Equal(expectedOutput, result.Output);
+        Assert.Equal(string.Empty, result.Error);
+    }
 
     [Theory]
     [MemberData(nameof(ProgramOutputData))]

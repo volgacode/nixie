@@ -1,6 +1,9 @@
 using Ast;
+
 using Diagnostics;
+
 using Execution;
+
 using Parsing;
 
 using static Diagnostics.ErrorException;
@@ -9,7 +12,6 @@ namespace Interpretation;
 
 public static class Interpreter
 {
-    private const int ExitSuccess = 0;
     private const int ExitProgramError = 1;
     private const int ExitUsageError = 2;
 
@@ -46,6 +48,8 @@ public static class Interpreter
 
             AstEvaluator evaluator = new(stdin, stdout);
             program.Accept(evaluator);
+            stdout.Flush();
+            return evaluator.ExitCode;
         }
         catch (SyntaxError e)
         {
@@ -55,9 +59,6 @@ public static class Interpreter
         {
             return ReportError(stdout, stderr, path, "runtime error", e);
         }
-
-        stdout.Flush();
-        return ExitSuccess;
     }
 
     private static int ReportError(TextWriter stdout, TextWriter stderr, string path, string kind, ErrorException error)
