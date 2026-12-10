@@ -59,7 +59,6 @@ public class Parser(string source)
 
     private FunctionDeclaration ParseFunctionDeclaration()
     {
-        SourcePosition position = Peek().Position;
         AstType returnType = ParseReturnType();
         Token name = ExpectIdentifier();
 
@@ -74,7 +73,7 @@ public class Parser(string source)
         BlockStatement body = ParseBlock();
 
         return new FunctionDeclaration(
-            name.Lexeme, returnType, parameters, body, position);
+            name.Lexeme, returnType, parameters, body, name.Position);
     }
 
     private List<ParameterDeclaration> ParseParameterList()
@@ -132,7 +131,6 @@ public class Parser(string source)
 
     private VariableDeclaration ParseVariableDeclaration()
     {
-        SourcePosition position = Peek().Position;
         AstType type = ParseDataType();
         Token name = ExpectIdentifier();
 
@@ -142,8 +140,7 @@ public class Parser(string source)
 
         Expect(TokenType.Semicolon, "';'");
 
-        return new VariableDeclaration(
-            name.Lexeme, type, initializer, position);
+        return new VariableDeclaration(name.Lexeme, type, initializer, name.Position);
     }
 
     private ReturnStatement ParseReturnStatement()
