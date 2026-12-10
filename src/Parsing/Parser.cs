@@ -59,15 +59,15 @@ public class Parser(string source)
 
     private Statement ParseStatement()
     {
-        if (IsIdentifier("print"))
+        if (IsIdentifier("printInt"))
         {
-            return ParsePrintStatement();
+            return ParsePrintIntStatement();
         }
 
         return ParseExpressionStatement();
     }
 
-    private PrintStatement ParsePrintStatement()
+    private PrintStatement ParsePrintIntStatement()
     {
         Token function = Advance();
 
@@ -238,7 +238,7 @@ public class Parser(string source)
     {
         int argumentCount = Peek().Lexeme switch
         {
-            "read" => 0,
+            "inputInt" => 0,
             "abs" => 1,
             "min" or "max" => 2,
             _ => throw UnexpectedToken("expression"),

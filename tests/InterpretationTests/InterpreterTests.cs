@@ -15,8 +15,8 @@ public class InterpreterTests
 
     public static TheoryData<string, bool, string> Utf8EncodingData() => new()
     {
-        { "int main() { print(1); }", false, "1\n" },
-        { "int main() { print(1); }", true, "1\n" },
+        { "int main() { printInt(1); }", false, "1\n" },
+        { "int main() { printInt(1); }", true, "1\n" },
     };
 
     public static TheoryData<string, string> MissingFileData() => new()
