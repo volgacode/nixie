@@ -5,6 +5,8 @@ using Ast.Declarations;
 using Ast.Expressions;
 using Ast.Statements;
 
+using Common;
+
 using Lexing;
 
 using static Diagnostics.ErrorException;

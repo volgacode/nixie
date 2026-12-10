@@ -1,4 +1,6 @@
-﻿namespace Lexing;
+﻿using Common;
+
+namespace Lexing;
 
 public readonly record struct Token(
     TokenType Type,

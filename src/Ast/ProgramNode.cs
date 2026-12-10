@@ -1,5 +1,5 @@
 using Ast.Declarations;
-using Lexing;
+using Common;
 
 namespace Ast;
 

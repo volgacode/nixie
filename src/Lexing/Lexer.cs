@@ -1,4 +1,6 @@
-﻿namespace Lexing;
+﻿using Common;
+
+namespace Lexing;
 
 public class Lexer(string source)
 {

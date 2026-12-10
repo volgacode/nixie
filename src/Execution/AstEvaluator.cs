@@ -5,7 +5,7 @@ using Ast.Declarations;
 using Ast.Expressions;
 using Ast.Statements;
 
-using Lexing;
+using Common;
 
 using static Diagnostics.ErrorException;
 
