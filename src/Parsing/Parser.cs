@@ -190,9 +190,9 @@ public class Parser(string source)
     }
 
     private ExpressionStatement ParseExpressionStatementTail(
-    Expression left,
-    SourcePosition position,
-    bool startsWithIdentifier)
+        Expression left,
+        SourcePosition position,
+        bool startsWithIdentifier)
     {
         Expression expression = ParseMultiplicativeTail(left);
         expression = ParseAdditiveTail(expression);

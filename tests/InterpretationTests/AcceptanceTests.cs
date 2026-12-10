@@ -104,6 +104,10 @@ public class AcceptanceTests
         { "int main() { abs(2147483647) + 1 * 0; }", string.Empty },
         { "int main() { printInt((abs(-5))); }", "5\n" },
         { "int g(int x) { return x * 2; } int f(int x) { return x + g(x + 1); } int main() { printInt(100 + f(3)); }", "111\n" },
+        { "int sum(int a, int b) { return a + b; } int main() { int x = 10; { int y = 3; printInt(sum(x, y)); } }", "13\n" },
+        { "int f(int x) { return x + 1; } int main() { printInt(10 + f(2) * f(f(3))); }", "25\n" },
+        { "int f(int x) { printInt(x); return x; } int sub(int a, int b) { return a - b; } int main() { printInt(sub(f(10), f(3))); }", "10\n3\n7\n" },
+        { "int f(int x) { { x = x + 5; } return x; } int main() { int x = 1; printInt(f(x)); printInt(x); }", "6\n1\n" },
     };
 
     public static TheoryData<string, string, string> ReadData() => new()
@@ -290,6 +294,8 @@ public class AcceptanceTests
         { "int main() { int x = printInt(inputInt()); }", "7\n", "A void function cannot be used as a value", string.Empty, "7" },
         { "int main() { main(inputInt()); }", "7\n", "Calling 'main' is not allowed", string.Empty, "7" },
         { "int f(int x) { return f(inputInt()); } int main() { f(0); }", "7\n", "Recursive call to 'f' is not supported", string.Empty, "7" },
+        { "void f(int a, int b) {} int main() { f(inputInt(), printInt(99)); }", "7\n8\n", "A void function cannot be used as a value", string.Empty, "8" },
+        { "void f(int x, int x) {} int main() { f(inputInt(), inputInt()); }", "7\n8\n9\n", "Name 'x' is already declared", string.Empty, "9" },
     };
 
     public static TheoryData<string, int, string> ExitCodeData() => new()
