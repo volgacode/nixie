@@ -111,6 +111,8 @@ public class ParserTests
         { "int main() { f(); }", typeof(ExpressionStatement) },
         { "int main() { 5; }", typeof(ExpressionStatement) },
         { "int main() { -x; }", typeof(ExpressionStatement) },
+        { "int main() { x + 2 * 3; }", typeof(ExpressionStatement) },
+        { "int main() { f() + 2 * 3; }", typeof(ExpressionStatement) },
     };
 
     [Theory]

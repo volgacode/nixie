@@ -100,6 +100,9 @@ public class AcceptanceTests
         { "int broken() { return unknownVariable; } int main() { printInt(42); }", "42\n" },
         { "int main() { return 0; printInt(unknownVariable); }", string.Empty },
         { "int main() { return 0; unknownFunction(); }", string.Empty },
+        { "int main() { int x = 2147483647; x + 1 * 0; }", string.Empty },
+        { "int main() { abs(2147483647) + 1 * 0; }", string.Empty },
+        { "int main() { printInt((abs(-5))); }", "5\n" },
     };
 
     public static TheoryData<string, string, string> ReadData() => new()
@@ -252,6 +255,8 @@ public class AcceptanceTests
         { "int main() { int x = 1; x = printInt(2); }", string.Empty, 1, 29, "A void function cannot be used as a value", string.Empty },
         { "int main() { -printInt(2); }", string.Empty, 1, 15, "A void function cannot be used as a value", string.Empty },
         { "int main() { abs + 1; }", string.Empty, 1, 14, "Unknown variable 'abs'", string.Empty },
+        { "int main() { (printInt(5)); }", string.Empty, 1, 15, "A void function cannot be used as a value", string.Empty },
+        { "void f() {} int main() { ((f())); }", string.Empty, 1, 28, "A void function cannot be used as a value", string.Empty },
     };
 
     public static TheoryData<string, string> MultiLineSourceData() => new()

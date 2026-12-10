@@ -126,7 +126,7 @@ public sealed class AstEvaluator(TextReader input, TextWriter output)
 
     public void Visit(ExpressionStatement node)
     {
-        if (node.Expression is CallExpression call)
+        if (node.IsDirectCall && node.Expression is CallExpression call)
         {
             _ = InvokeCall(call, allowVoid: true);
         }
