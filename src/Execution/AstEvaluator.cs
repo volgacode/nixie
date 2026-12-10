@@ -126,7 +126,7 @@ public sealed class AstEvaluator(TextReader input, TextWriter output)
 
         int result = node.Name switch
         {
-            "read" => ReadInteger(node.Position),
+            "inputInt" => ReadInteger(node.Position),
 
             "abs" => CheckedResult(
                 Math.Abs((long)_values.Pop()), "abs", node.Position),
@@ -205,7 +205,7 @@ public sealed class AstEvaluator(TextReader input, TextWriter output)
         if (line is null)
         {
             throw new RuntimeError(
-                "read(): unexpected end of input",
+                "inputInt(): unexpected end of input",
                 position);
         }
 
@@ -219,7 +219,7 @@ public sealed class AstEvaluator(TextReader input, TextWriter output)
                 out int value))
         {
             throw new RuntimeError(
-                "read(): input line is not a valid 32-bit integer",
+                "inputInt(): input line is not a valid 32-bit integer",
                 position);
         }
 
