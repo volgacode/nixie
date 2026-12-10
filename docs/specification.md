@@ -105,10 +105,11 @@ parameter_list = parameter, { ",", parameter } ;
 parameter = data_type, identifier ;
 
 block = "{", { statement }, "}" ;
-statement = block | variable_declaration | return_statement | expression_or_assignment_statement ;
+statement = block | variable_declaration | return_statement | assignment_statement | expression_statement ;
 variable_declaration = data_type, identifier, "=", expression, ";" ;
 return_statement = "return", [ expression ], ";" ;
-expression_or_assignment_statement = expression, [ "=", expression ], ";" ;
+assignment_statement = identifier, "=", expression, ";" ;
+expression_statement = expression, ";" ;
 
 expression = additive_expression ;
 additive_expression = multiplicative_expression, { ( "+" | "-" ), multiplicative_expression } ;
@@ -196,7 +197,7 @@ argument_list = expression, { ",", expression } ;
 
 * Переменные объявляются только внутри функций, в том числе во вложенных блоках. Объявление содержит тип, имя и обязательный инициализатор. Тип инициализатора должен совпадать с типом переменной.
 * При использовании имени переменной или параметра в выражении читается его текущее значение.
-* Левая часть присваивания должна состоять из одного идентификатора ранее объявленной и доступной переменной или параметра, без скобок, операторов и суффикса вызова. Тип правой части должен совпадать с типом переменной или параметра. Правая часть вычисляется до изменения значения.
+* Идентификатор в левой части присваивания должен обозначать ранее объявленную и доступную переменную или параметр. Тип правой части должен совпадать с типом переменной или параметра. Правая часть вычисляется до изменения значения.
 * Присваивание является инструкцией, не возвращает значения и не может использоваться в выражениях. Вложенные присваивания не допускаются.
 
 ### Функции

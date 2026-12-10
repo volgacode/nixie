@@ -17,6 +17,8 @@ public class Parser(string source)
     private readonly Lexer _lexer = new(source);
     private Token? _current;
 
+    private Token? _next;
+
     public ProgramNode ParseProgram()
     {
         Token start = Peek();
@@ -122,7 +124,9 @@ public class Parser(string source)
             TokenType.LBrace => ParseBlock(),
             TokenType.Int => new DeclarationStatement(ParseVariableDeclaration()),
             TokenType.Return => ParseReturnStatement(),
-            _ => ParseExpressionOrAssignmentStatement(),
+            TokenType.Identifier when PeekNext().Type == TokenType.Assign
+                => ParseAssignmentStatement(),
+            _ => ParseExpressionStatement(),
         };
     }
 
@@ -152,31 +156,29 @@ public class Parser(string source)
         return new ReturnStatement(expression, start.Position);
     }
 
-    private Statement ParseExpressionOrAssignmentStatement()
+    private AssignmentStatement ParseAssignmentStatement()
     {
-        Token start = Peek();
-        Expression expression = ParseExpression();
+        Token identifier = ExpectIdentifier();
 
-        if (Check(TokenType.Assign))
-        {
-            if (start.Type != TokenType.Identifier || expression is not VariableExpression variable)
-            {
-                throw new SyntaxError(
-                    "Assignment target must be an identifier without parentheses",
-                    start.Position);
-            }
+        Expect(TokenType.Assign, "'='");
 
-            Skip();
-            Expression value = ParseExpression();
-
-            Expect(TokenType.Semicolon, "';'");
-
-            return new AssignmentStatement(variable.Name, value, start.Position);
-        }
+        Expression value = ParseExpression();
 
         Expect(TokenType.Semicolon, "';'");
 
-        return new ExpressionStatement(expression, start.Position);
+        return new AssignmentStatement(
+            identifier.Lexeme, value, identifier.Position);
+    }
+
+    private ExpressionStatement ParseExpressionStatement()
+    {
+        SourcePosition position = Peek().Position;
+
+        Expression expression = ParseExpression();
+
+        Expect(TokenType.Semicolon, "';'");
+
+        return new ExpressionStatement(expression, position);
     }
 
     private Expression ParseExpression()
@@ -352,11 +354,21 @@ public class Parser(string source)
 
     private Token Peek()
     {
-        if (_current is Token current)
-        {
-            return current;
-        }
+        _current ??= ReadToken();
 
+        return _current.Value;
+    }
+
+    private Token PeekNext()
+    {
+        _ = Peek();
+        _next ??= ReadToken();
+
+        return _next.Value;
+    }
+
+    private Token ReadToken()
+    {
         Token token = _lexer.NextToken();
 
         if (token.Type == TokenType.Error)
@@ -366,7 +378,6 @@ public class Parser(string source)
                 token.Position);
         }
 
-        _current = token;
         return token;
     }
 
@@ -383,7 +394,10 @@ public class Parser(string source)
     private Token Advance()
     {
         Token token = Peek();
-        _current = null;
+
+        _current = _next;
+        _next = null;
+
         return token;
     }
 
