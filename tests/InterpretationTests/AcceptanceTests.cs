@@ -284,6 +284,11 @@ public class AcceptanceTests
         { "int main() { printInt(1 / 0); printInt(2 + ); }", "7\n", "syntax error", string.Empty, "7" },
         { "int main() { printInt(1 / 0); @ }", "7\n", "syntax error: Unexpected character '@'", string.Empty, "7" },
         { "int main() { printInt(inputInt()); printInt(1 / 0); printInt(inputInt()); }", "7\n8\n", "runtime error", "7\n", "8" },
+        { "int main() { foo(inputInt()); }", "7\n", "Unknown function 'foo'", string.Empty, "7" },
+        { "int main() { abs(inputInt(), 1); }", "7\n", "Invalid argument count for 'abs'", string.Empty, "7" },
+        { "int main() { int x = printInt(inputInt()); }", "7\n", "A void function cannot be used as a value", string.Empty, "7" },
+        { "int main() { main(inputInt()); }", "7\n", "Calling 'main' is not allowed", string.Empty, "7" },
+        { "int f(int x) { return f(inputInt()); } int main() { f(0); }", "7\n", "Recursive call to 'f' is not supported", string.Empty, "7" },
     };
 
     public static TheoryData<string, int, string> ExitCodeData() => new()

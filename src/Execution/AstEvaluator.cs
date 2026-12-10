@@ -54,7 +54,7 @@ public sealed class AstEvaluator(TextReader input, TextWriter output)
             throw new RuntimeError("Entry point must be int main()", main.Position);
         }
 
-        ExitCode = InvokeFunction(main, [], main.Position) ?? 0;
+        ExitCode = InvokeFunction(main, []) ?? 0;
     }
 
     public void Visit(FunctionDeclaration node)
@@ -289,7 +289,16 @@ public sealed class AstEvaluator(TextReader input, TextWriter output)
         }
 
         EnsureValueAllowed(function.ReturnType == AstType.Void, allowVoid, node.Position);
-        return InvokeFunction(function, EvaluateArguments(node), node.Position);
+
+        foreach (CallFrame activeFrame in _frames)
+        {
+            if (activeFrame.Function == function)
+            {
+                throw new RuntimeError($"Recursive call to '{function.Name}' is not supported", node.Position);
+            }
+        }
+
+        return InvokeFunction(function, EvaluateArguments(node));
     }
 
     private static void EnsureValueAllowed(bool isVoid, bool allowVoid, SourcePosition position)
@@ -312,16 +321,8 @@ public sealed class AstEvaluator(TextReader input, TextWriter output)
         return arguments;
     }
 
-    private int? InvokeFunction(FunctionDeclaration function, int[] arguments, SourcePosition position)
+    private int? InvokeFunction(FunctionDeclaration function, int[] arguments)
     {
-        foreach (CallFrame activeFrame in _frames)
-        {
-            if (activeFrame.Function == function)
-            {
-                throw new RuntimeError($"Recursive call to '{function.Name}' is not supported", position);
-            }
-        }
-
         CallFrame frame = new(function);
         _frames.Push(frame);
 
