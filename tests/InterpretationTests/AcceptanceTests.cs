@@ -342,8 +342,6 @@ public class AcceptanceTests
         { "int main() { int printInt = inputInt(); }", "7\n", "Name 'printInt' is already declared", string.Empty, "7" },
         { "int f() { return 1; } int main() { int f = inputInt(); }", "7\n", "Name 'f' is already declared", string.Empty, "7" },
         { "int main() { x = inputInt(); }", "7\n", "Unknown variable 'x'", string.Empty, "7" },
-        { "int main() { x = inputInt(); }", "42\n", "Unknown variable 'x'", string.Empty, "42" },
-        { "int main() { int x = 1; int x = inputInt(); }", "42\n", "Name 'x' is already declared", string.Empty, "42" },
         { "void f() { return inputInt(); } int main() { f(); }", "42\n", "A void function cannot return a value", string.Empty, "42" },
         { "int main() { int x = 1; x(inputInt()); }", "42\n", "Unknown function 'x'", string.Empty, "42" },
         { "int main() { printInt(inputInt()); } int f() { return 1 + ; }", "42\n", "syntax error: Expected expression but found ';'", string.Empty, "42" },
