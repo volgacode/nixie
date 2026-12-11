@@ -111,7 +111,7 @@ public class Lexer(string source)
         {
             _position = new SourcePosition(_position.Line + 1, 1);
         }
-        else
+        else if (!char.IsHighSurrogate(current) || !char.IsLowSurrogate(Peek()))
         {
             _position = new SourcePosition(_position.Line, _position.Column + 1);
         }
