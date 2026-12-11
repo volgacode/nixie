@@ -1,4 +1,4 @@
-﻿namespace Lexing;
+namespace Lexing;
 
 public static class Keywords
 {

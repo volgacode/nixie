@@ -53,13 +53,17 @@ public static class Interpreter
             stdout.Flush();
             return evaluator.ExitCode & ExitCodeMask;
         }
+        catch (RuntimeError e)
+        {
+            return ReportError(stdout, stderr, path, "runtime error", e);
+        }
         catch (SyntaxError e)
         {
             return ReportError(stdout, stderr, path, "syntax error", e);
         }
-        catch (RuntimeError e)
+        catch (LexicalError e)
         {
-            return ReportError(stdout, stderr, path, "runtime error", e);
+            return ReportError(stdout, stderr, path, "lexical error", e);
         }
     }
 

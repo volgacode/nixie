@@ -4,11 +4,12 @@ using Common;
 namespace Ast;
 
 public sealed class ProgramNode(
-    IReadOnlyList<Declaration> declarations,
+    IReadOnlyList<FunctionDeclaration> declarations,
     SourcePosition position)
     : AstNode(position)
 {
-    public IReadOnlyList<Declaration> Declarations { get; } = Array.AsReadOnly(declarations.ToArray());
+    public IReadOnlyList<FunctionDeclaration> Declarations { get; } =
+        Array.AsReadOnly(declarations.ToArray());
 
     public override void Accept(IAstVisitor visitor)
     {

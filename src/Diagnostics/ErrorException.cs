@@ -14,5 +14,8 @@ public abstract class ErrorException(string message, SourcePosition position)
 
     public sealed class SyntaxError(string message, SourcePosition position)
         : ErrorException(message, position);
+
+    public sealed class LexicalError(string message, SourcePosition position)
+        : ErrorException(message, position);
 }
 #pragma warning restore RCS1194

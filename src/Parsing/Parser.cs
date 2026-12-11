@@ -15,14 +15,13 @@ namespace Parsing;
 
 public class Parser(string source)
 {
-    private const long MinIntMagnitude = 2147483648L;
     private readonly Lexer _lexer = new(source);
     private Token? _current;
 
     public ProgramNode ParseProgram()
     {
         Token start = Peek();
-        List<Declaration> declarations = [ParseFunctionDeclaration()];
+        List<FunctionDeclaration> declarations = [ParseFunctionDeclaration()];
 
         while (Check(TokenType.Int) || Check(TokenType.Void))
         {
@@ -266,11 +265,6 @@ public class Parser(string source)
         {
             Token minus = Advance();
 
-            if (Check(TokenType.Number))
-            {
-                return ParseLiteral(minus);
-            }
-
             return new UnaryExpression(
                 UnaryOperator.Negate,
                 ParseUnaryExpression(),
@@ -296,43 +290,22 @@ public class Parser(string source)
         throw UnexpectedToken("expression");
     }
 
-    private Expression ParseLiteral(Token? minus = null)
+    private IntegerLiteral ParseLiteral()
     {
         Token number = Advance();
 
-        if (!long.TryParse(
+        if (!int.TryParse(
                 number.Lexeme,
                 NumberStyles.None,
                 CultureInfo.InvariantCulture,
-                out long value)
-            || value > MinIntMagnitude)
+                out int value))
         {
             throw new SyntaxError(
                 $"Integer literal '{number.Lexeme}' is out of range",
                 number.Position);
         }
 
-        if (value == MinIntMagnitude)
-        {
-            if (minus is not Token sign)
-            {
-                throw new SyntaxError(
-                    $"Integer literal '{number.Lexeme}' is allowed only as an operand of unary '-'",
-                    number.Position);
-            }
-
-            return new IntegerLiteral(int.MinValue, sign.Position);
-        }
-
-        IntegerLiteral literal = new((int)value, number.Position);
-
-        if (minus is Token op)
-        {
-            return new UnaryExpression(
-                UnaryOperator.Negate, literal, op.Position);
-        }
-
-        return literal;
+        return new IntegerLiteral(value, number.Position);
     }
 
     private Expression ParseIdentifierExpression()
@@ -390,8 +363,8 @@ public class Parser(string source)
 
         if (token.Type == TokenType.Error)
         {
-            throw new SyntaxError(
-                token.ErrorMessage ?? "Invalid token",
+            throw new LexicalError(
+                token.ErrorMessage!,
                 token.Position);
         }
 

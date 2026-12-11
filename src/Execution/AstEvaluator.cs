@@ -74,16 +74,14 @@ public sealed class AstEvaluator : IAstVisitor
         _values.Clear();
         ExitCode = 0;
 
-        foreach (Declaration declaration in node.Declarations)
+        foreach (FunctionDeclaration function in node.Declarations)
         {
-            if (declaration is not FunctionDeclaration function)
+            if (_builtins.ContainsKey(function.Name)
+                || !_functions.TryAdd(function.Name, function))
             {
-                throw new RuntimeError("Expected a function declaration", declaration.Position);
-            }
-
-            if (_builtins.ContainsKey(function.Name) || !_functions.TryAdd(function.Name, function))
-            {
-                throw new RuntimeError($"Duplicate function '{function.Name}'", function.Position);
+                throw new RuntimeError(
+                    $"Duplicate function '{function.Name}'",
+                    function.Position);
             }
         }
 
@@ -103,11 +101,6 @@ public sealed class AstEvaluator : IAstVisitor
     public void Visit(FunctionDeclaration node)
     {
         ExecuteStatements(node.Body);
-    }
-
-    public void Visit(ParameterDeclaration node)
-    {
-        DeclareVariable(node.Name, _values.Pop(), node.Position);
     }
 
     public void Visit(VariableDeclaration node)
@@ -240,7 +233,7 @@ public sealed class AstEvaluator : IAstVisitor
     public void Visit(CallExpression node)
     {
         int? result = InvokeCall(node, allowVoid: false);
-        _values.Push(result ?? throw new InvalidOperationException("Expected a function result"));
+        _values.Push(result!.Value);
     }
 
     private void ExecuteStatements(BlockStatement block)
@@ -280,15 +273,7 @@ public sealed class AstEvaluator : IAstVisitor
 
     private int EvaluateValue(Expression expression)
     {
-        int previousCount = _values.Count;
-
         expression.Accept(this);
-
-        if (_values.Count != previousCount + 1)
-        {
-            throw new InvalidOperationException(
-                "Expression must push exactly one value onto the stack.");
-        }
 
         return _values.Pop();
     }
@@ -319,6 +304,12 @@ public sealed class AstEvaluator : IAstVisitor
 
         if (!_functions.TryGetValue(node.Name, out FunctionDeclaration? function))
         {
+            if (CurrentFrame.Scope.Find(node.Name) is not null)
+            {
+                throw new RuntimeError(
+                    $"'{node.Name}' is not a function", node.Position);
+            }
+
             throw new RuntimeError($"Unknown function '{node.Name}'", node.Position);
         }
 
@@ -369,8 +360,8 @@ public sealed class AstEvaluator : IAstVisitor
         {
             for (int i = 0; i < arguments.Length; i++)
             {
-                _values.Push(arguments[i]);
-                function.Parameters[i].Accept(this);
+                ParameterDeclaration parameter = function.Parameters[i];
+                DeclareVariable(parameter.Name, arguments[i], parameter.Position);
             }
 
             function.Accept(this);
@@ -419,31 +410,6 @@ public sealed class AstEvaluator : IAstVisitor
         return (int)result;
     }
 
-    private static bool IsIntegerText(string text)
-    {
-        if (text.Length == 0)
-        {
-            return false;
-        }
-
-        int start = text[0] is '+' or '-' ? 1 : 0;
-
-        if (start == text.Length)
-        {
-            return false;
-        }
-
-        for (int i = start; i < text.Length; i++)
-        {
-            if (!char.IsAsciiDigit(text[i]))
-            {
-                return false;
-            }
-        }
-
-        return true;
-    }
-
     private int ReadInteger(SourcePosition position)
     {
         string? line = _input.ReadLine();
@@ -456,8 +422,7 @@ public sealed class AstEvaluator : IAstVisitor
         }
 
         string text = line.Trim(' ', '\t', '\n', '\r', '\f');
-
-        if (!IsIntegerText(text)
+        if (text.Contains('\0')
             || !int.TryParse(
                 text,
                 NumberStyles.AllowLeadingSign,
