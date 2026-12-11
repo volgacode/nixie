@@ -140,7 +140,7 @@ public class Parser(string source)
         Expression expression = ParseIdentifierSuffix(identifier);
 
         return ParseExpressionStatementTail(
-            expression, identifier.Position, startsWithIdentifier: true);
+            expression, identifier.Position);
     }
 
     private VariableDeclaration ParseVariableDeclaration()
@@ -185,23 +185,19 @@ public class Parser(string source)
 
         Expression expression = ParseNonIdentifierUnaryExpression();
 
-        return ParseExpressionStatementTail(
-            expression, position, startsWithIdentifier: false);
+        return ParseExpressionStatementTail(expression, position);
     }
 
     private ExpressionStatement ParseExpressionStatementTail(
-    Expression left,
-    SourcePosition position,
-    bool startsWithIdentifier)
+        Expression left,
+        SourcePosition position)
     {
         Expression expression = ParseMultiplicativeTail(left);
         expression = ParseAdditiveTail(expression);
 
         Expect(TokenType.Semicolon, "';'");
 
-        bool isDirectCall = startsWithIdentifier && expression is CallExpression;
-
-        return new ExpressionStatement(expression, isDirectCall, position);
+        return new ExpressionStatement(expression, position);
     }
 
     private Expression ParseExpression()

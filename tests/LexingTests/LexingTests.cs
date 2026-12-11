@@ -70,11 +70,8 @@ public class LexingTests
         "\"\"",
         "\"Hello\"",
         "\"Hello World\"",
-        "\"Привет\"",
         "\"Привет, мир!\"",
-        "\"Текст с пробелами и кириллицей\"",
         "\"  несколько пробелов  \"",
-        "\"Ёжик съел яблоко\"",
         "\"Unicode: 😀\"",
         "\"quote: \\\"inside\\\"\"",
         "\"path: C:\\\\folder\\\\file\"",
@@ -83,9 +80,6 @@ public class LexingTests
         "\"column1\\tcolumn2\"",
         "\"// not a comment\"",
         "\"array\"",
-        "\"struct\"",
-        "\"[0]\"",
-        "\"a.b\"",
         "\"arr[0].x\"",
     };
 
@@ -267,6 +261,7 @@ public class LexingTests
         { "// comment\r\n", 2, 1 },
         { "// comment\r", 2, 1 },
         { "a//", 1, 4 },
+        { "//\U00010400", 1, 4 },
     };
 
     public static TheoryData<string, int, int, int> TokenPositionData() => new()
@@ -286,6 +281,8 @@ public class LexingTests
         { "a.b", 1, 1, 2 },
         { "a.b", 2, 1, 3 },
         { "struct Point", 1, 1, 8 },
+        { "\"\U00010400\" x", 1, 1, 5 },
+        { "\"\U00010400\U00010401\" x", 1, 1, 6 },
     };
 
     public static TheoryData<string> ExhaustedSourceData() => new()

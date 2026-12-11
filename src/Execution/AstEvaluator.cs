@@ -1,4 +1,3 @@
-using System.Diagnostics;
 using System.Globalization;
 
 using Ast;
@@ -12,14 +11,58 @@ using static Diagnostics.ErrorException;
 
 namespace Execution;
 
-public sealed class AstEvaluator(TextReader input, TextWriter output)
-    : IAstVisitor
+public sealed class AstEvaluator : IAstVisitor
 {
-    private readonly TextReader _input = input;
-    private readonly TextWriter _output = output;
+    private readonly TextReader _input;
+    private readonly TextWriter _output;
     private readonly Stack<int> _values = new();
     private readonly Stack<CallFrame> _frames = new();
     private readonly Dictionary<string, FunctionDeclaration> _functions = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, BuiltinFunction> _builtins;
+
+    public AstEvaluator(TextReader input, TextWriter output)
+    {
+        _input = input;
+        _output = output;
+
+        _builtins = new Dictionary<string, BuiltinFunction>(StringComparer.Ordinal)
+        {
+            ["printInt"] = new(
+                1,
+                1,
+                AstType.Void,
+                (arguments, _) =>
+                {
+                    _output.Write(arguments[0].ToString(CultureInfo.InvariantCulture) + "\n");
+                    return null;
+                }),
+
+            ["inputInt"] = new(
+                0,
+                0,
+                AstType.Int,
+                (_, position) => ReadInteger(position)),
+
+            ["abs"] = new(
+                1,
+                1,
+                AstType.Int,
+                static (arguments, position) =>
+                    CheckedResult(Math.Abs((long)arguments[0]), "abs", position)),
+
+            ["min"] = new(
+                1,
+                int.MaxValue,
+                AstType.Int,
+                static (arguments, _) => arguments.Min()),
+
+            ["max"] = new(
+                1,
+                int.MaxValue,
+                AstType.Int,
+                static (arguments, _) => arguments.Max()),
+        };
+    }
 
     public int ExitCode { get; private set; }
 
@@ -38,7 +81,7 @@ public sealed class AstEvaluator(TextReader input, TextWriter output)
                 throw new RuntimeError("Expected a function declaration", declaration.Position);
             }
 
-            if (IsBuiltin(function.Name) || !_functions.TryAdd(function.Name, function))
+            if (_builtins.ContainsKey(function.Name) || !_functions.TryAdd(function.Name, function))
             {
                 throw new RuntimeError($"Duplicate function '{function.Name}'", function.Position);
             }
@@ -127,7 +170,7 @@ public sealed class AstEvaluator(TextReader input, TextWriter output)
 
     public void Visit(ExpressionStatement node)
     {
-        if (node.IsDirectCall && node.Expression is CallExpression call)
+        if (node.Expression is CallExpression call)
         {
             _ = InvokeCall(call, allowVoid: true);
         }
@@ -200,11 +243,6 @@ public sealed class AstEvaluator(TextReader input, TextWriter output)
         _values.Push(result ?? throw new InvalidOperationException("Expected a function result"));
     }
 
-    private static bool IsBuiltin(string name)
-    {
-        return name is "printInt" or "inputInt" or "abs" or "min" or "max";
-    }
-
     private void ExecuteStatements(BlockStatement block)
     {
         foreach (Statement statement in block.Statements)
@@ -220,7 +258,9 @@ public sealed class AstEvaluator(TextReader input, TextWriter output)
 
     private void EnsureNameAvailable(string name, SourcePosition position)
     {
-        if (IsBuiltin(name) || _functions.ContainsKey(name) || CurrentFrame.Scope.Find(name) is not null)
+        if (_builtins.ContainsKey(name)
+            || _functions.ContainsKey(name)
+            || CurrentFrame.Scope.Find(name) is not null)
         {
             throw new RuntimeError($"Name '{name}' is already declared", position);
         }
@@ -244,9 +284,11 @@ public sealed class AstEvaluator(TextReader input, TextWriter output)
 
         expression.Accept(this);
 
-        Debug.Assert(
-            _values.Count == previousCount + 1,
-            "Expression must push exactly one value onto the stack.");
+        if (_values.Count != previousCount + 1)
+        {
+            throw new InvalidOperationException(
+                "Expression must push exactly one value onto the stack.");
+        }
 
         return _values.Pop();
     }
@@ -258,24 +300,21 @@ public sealed class AstEvaluator(TextReader input, TextWriter output)
             throw new RuntimeError("Calling 'main' is not allowed", node.Position);
         }
 
-        if (IsBuiltin(node.Name))
+        if (_builtins.TryGetValue(node.Name, out BuiltinFunction? builtin))
         {
             int count = node.Arguments.Count;
-            bool validCount = node.Name switch
-            {
-                "inputInt" => count == 0,
-                "min" or "max" => count > 0,
-                "abs" or "printInt" => count == 1,
-                _ => false,
-            };
 
-            if (!validCount)
+            if (count < builtin.MinArguments || count > builtin.MaxArguments)
             {
                 throw new RuntimeError($"Invalid argument count for '{node.Name}'", node.Position);
             }
 
-            EnsureValueAllowed(node.Name == "printInt", allowVoid, node.Position);
-            return InvokeBuiltin(node, EvaluateArguments(node));
+            EnsureValueAllowed(
+                builtin.ReturnType == AstType.Void,
+                allowVoid,
+                node.Position);
+
+            return builtin.Invoke(EvaluateArguments(node), node.Position);
         }
 
         if (!_functions.TryGetValue(node.Name, out FunctionDeclaration? function))
@@ -359,26 +398,6 @@ public sealed class AstEvaluator(TextReader input, TextWriter output)
         }
     }
 
-    private int? InvokeBuiltin(CallExpression node, int[] arguments)
-    {
-        switch (node.Name)
-        {
-            case "printInt":
-                _output.Write(arguments[0].ToString(CultureInfo.InvariantCulture) + "\n");
-                return null;
-            case "inputInt":
-                return ReadInteger(node.Position);
-            case "abs":
-                return CheckedResult(Math.Abs((long)arguments[0]), "abs", node.Position);
-            case "min":
-                return arguments.Min();
-            case "max":
-                return arguments.Max();
-            default:
-                throw new InvalidOperationException($"Unexpected function '{node.Name}'");
-        }
-    }
-
     private static int Divide(int left, int right, SourcePosition position)
     {
         if (right == 0)
@@ -452,4 +471,10 @@ public sealed class AstEvaluator(TextReader input, TextWriter output)
 
         return value;
     }
+
+    private sealed record BuiltinFunction(
+        int MinArguments,
+        int MaxArguments,
+        AstType ReturnType,
+        Func<int[], SourcePosition, int?> Invoke);
 }
