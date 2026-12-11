@@ -4,6 +4,25 @@ namespace InterpretationTests;
 
 public class AcceptanceTests
 {
+    private const string CircleSquare =
+        "int area(int r) { return 314 * r * r / 100; }\n" +
+        "int main() {\n" +
+        "    int r = inputInt();\n" +
+        "    printInt(area(r));\n" +
+        "}";
+
+    private const string RectSquare =
+        "int area(int x1, int y1, int x2, int y2) {\n" +
+        "    return abs(x2 - x1) * abs(y2 - y1);\n" +
+        "}\n" +
+        "int main() {\n" +
+        "    int x1 = inputInt();\n" +
+        "    int y1 = inputInt();\n" +
+        "    int x2 = inputInt();\n" +
+        "    int y2 = inputInt();\n" +
+        "    printInt(area(x1, y1, x2, y2));\n" +
+        "}";
+
     public static TheoryData<string, string> ProgramOutputData() => new()
     {
         { "int main() { }", string.Empty },
@@ -130,13 +149,24 @@ public class AcceptanceTests
         { "int subtract(int a, int b) { return a - b; } int main() { printInt(subtract(inputInt(), inputInt())); }", "10\n3\n", "7\n" },
         { "int main() { printInt(min(inputInt() - inputInt(), inputInt(), inputInt())); }", "10\n3\n8\n9\n", "7\n" },
         { "int main() { printInt(max(inputInt() - inputInt(), inputInt(), inputInt())); }", "10\n3\n6\n5\n", "7\n" },
-        { "int area(int r) { return 314 * r * r / 100; }\nint main() {\n    int r = inputInt();\n    printInt(area(r));\n}", "5\n", "78\n" },
-        { "int area(int r) { return 314 * r * r / 100; }\nint main() {\n    int r = inputInt();\n    printInt(area(r));\n}", "10\n", "314\n" },
-        { "int area(int x1, int y1, int x2, int y2) {\n    return abs(x2 - x1) * abs(y2 - y1);\n}\nint main() {\n    int x1 = inputInt();\n    int y1 = inputInt();\n    int x2 = inputInt();\n    int y2 = inputInt();\n    printInt(area(x1, y1, x2, y2));\n}", "5\n7\n2\n3\n", "12\n" },
         { "int main() { printInt(inputInt()); }", "\t42\t\n", "42\n" },
         { "int main() { printInt(inputInt()); }", "\f42\f\n", "42\n" },
         { "int main() { printInt(inputInt()); }", " \t\f-42\f\t \n", "-42\n" },
         { "int main() { printInt(inputInt()); }", "00042\n", "42\n" },
+        { CircleSquare, "5\n", "78\n" },
+        { CircleSquare, "10\n", "314\n" },
+        { CircleSquare, "0\n", "0\n" },
+        { CircleSquare, "1\n", "3\n" },
+        { CircleSquare, "25\n", "1962\n" },
+        { RectSquare, "5\n7\n2\n3\n", "12\n" },
+        { RectSquare, "2\n3\n5\n7\n", "12\n" },
+        { RectSquare, "5\n3\n2\n7\n", "12\n" },
+        { RectSquare, "-5\n-7\n-2\n-3\n", "12\n" },
+        { RectSquare, "-3\n-2\n5\n4\n", "48\n" },
+        { RectSquare, "2\n3\n2\n7\n", "0\n" },
+        { RectSquare, "2\n3\n5\n3\n", "0\n" },
+        { RectSquare, "2\n3\n2\n3\n", "0\n" },
+        { RectSquare, "0\n0\n4\n4\n", "16\n" },
     };
 
     public static TheoryData<string, int, int, string> SyntaxErrorData() => new()
