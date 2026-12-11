@@ -1,3 +1,5 @@
+using Interpretation;
+
 using Xunit;
 
 namespace InterpretationTests;
@@ -19,9 +21,16 @@ public class InterpreterTests
         { "int main() { printInt(1); }", true, "1\n" },
     };
 
-    public static TheoryData<string> MissingFileData() => new()
+    public static TheoryData<bool> MissingFileData() => new()
     {
-        "missing.nix",
+        true,
+        false,
+    };
+
+    public static TheoryData<string, int> MainData() => new()
+    {
+        { "int main() {}", 0 },
+        { "int main() { int = 1; }", 1 },
     };
 
     [Theory]
@@ -37,9 +46,15 @@ public class InterpreterTests
 
     [Theory]
     [MemberData(nameof(MissingFileData))]
-    public void Run_MissingFile_ReportsToStderrAndReturnsTwo(string fileName)
+    public void Run_MissingFile_ReportsToStderrAndReturnsTwo(bool parentDirectoryExists)
     {
-        string path = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString(), fileName);
+        string tempDirectory = Path.GetTempPath();
+        string uniqueName = Guid.NewGuid().ToString();
+
+        string path = parentDirectoryExists
+            ? Path.Combine(tempDirectory, uniqueName + ".nix")
+            : Path.Combine(tempDirectory, uniqueName, "missing.nix");
+
         using StringReader stdin = new(string.Empty);
 
         InterpreterTestRunner.RunResult result = InterpreterTestRunner.Run([path], stdin);
@@ -60,5 +75,28 @@ public class InterpreterTests
         Assert.Equal(2, result.ExitCode);
         Assert.Equal(string.Empty, result.Output);
         Assert.Equal(expectedError, result.Error);
+    }
+
+    [Theory]
+    [MemberData(nameof(MainData))]
+    public void Main_Program_ReturnsExpectedExitCode(
+    string source, int expectedExitCode)
+    {
+        string path = Path.Combine(
+            Path.GetTempPath(),
+            Path.GetRandomFileName() + ".nix");
+
+        try
+        {
+            File.WriteAllText(path, source);
+
+            int exitCode = Interpreter.Main([path]);
+
+            Assert.Equal(expectedExitCode, exitCode);
+        }
+        finally
+        {
+            File.Delete(path);
+        }
     }
 }

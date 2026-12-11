@@ -1,11 +1,12 @@
 using Ast.Statements;
+
 using Common;
 
 namespace Ast.Declarations;
 
 public sealed class FunctionDeclaration(
     string name,
-    AstType returnType,
+    AstType? returnType,
     IReadOnlyList<ParameterDeclaration> parameters,
     BlockStatement body,
     SourcePosition position)
@@ -13,7 +14,7 @@ public sealed class FunctionDeclaration(
 {
     public string Name { get; } = name;
 
-    public AstType ReturnType { get; } = returnType;
+    public AstType? ReturnType { get; } = returnType;
 
     public IReadOnlyList<ParameterDeclaration> Parameters { get; } = Array.AsReadOnly(parameters.ToArray());
 

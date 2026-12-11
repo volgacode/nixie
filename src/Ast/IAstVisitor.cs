@@ -10,6 +10,8 @@ public interface IAstVisitor
 
     void Visit(FunctionDeclaration node);
 
+    void Visit(ParameterDeclaration node);
+
     void Visit(VariableDeclaration node);
 
     void Visit(BlockStatement node);
@@ -21,6 +23,8 @@ public interface IAstVisitor
     void Visit(ReturnStatement node);
 
     void Visit(ExpressionStatement node);
+
+    void Visit(CallStatement node);
 
     void Visit(IntegerLiteral node);
 

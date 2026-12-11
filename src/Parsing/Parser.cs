@@ -40,12 +40,12 @@ public class Parser(string source)
         return AstType.Int;
     }
 
-    private AstType ParseReturnType()
+    private AstType? ParseReturnType()
     {
         if (Check(TokenType.Void))
         {
             Skip();
-            return AstType.Void;
+            return null;
         }
 
         if (!Check(TokenType.Int))
@@ -58,7 +58,7 @@ public class Parser(string source)
 
     private FunctionDeclaration ParseFunctionDeclaration()
     {
-        AstType returnType = ParseReturnType();
+        AstType? returnType = ParseReturnType();
         Token name = ExpectIdentifier();
 
         Expect(TokenType.LParen, "'('");
@@ -123,7 +123,7 @@ public class Parser(string source)
             TokenType.Int => new DeclarationStatement(ParseVariableDeclaration()),
             TokenType.Return => ParseReturnStatement(),
             TokenType.Identifier => ParseIdentifierStatement(),
-            _ => ParseExpressionStatement(),
+            _ => ParseNonIdentifierExpressionStatement(),
         };
     }
 
@@ -178,7 +178,7 @@ public class Parser(string source)
             identifier.Lexeme, value, identifier.Position);
     }
 
-    private ExpressionStatement ParseExpressionStatement()
+    private Statement ParseNonIdentifierExpressionStatement()
     {
         SourcePosition position = Peek().Position;
 
@@ -187,14 +187,23 @@ public class Parser(string source)
         return ParseExpressionStatementTail(expression, position);
     }
 
-    private ExpressionStatement ParseExpressionStatementTail(
-        Expression left,
-        SourcePosition position)
+    private Statement ParseExpressionStatementTail(
+    Expression left,
+    SourcePosition position)
     {
         Expression expression = ParseMultiplicativeTail(left);
         expression = ParseAdditiveTail(expression);
 
         Expect(TokenType.Semicolon, "';'");
+
+        if (expression is CallExpression call)
+        {
+            return new CallStatement(
+                call.Name,
+                call.Arguments,
+                call.Position,
+                position);
+        }
 
         return new ExpressionStatement(expression, position);
     }

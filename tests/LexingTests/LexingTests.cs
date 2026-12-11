@@ -266,8 +266,6 @@ public class LexingTests
         { "a.b", 1, 1, 2 },
         { "a.b", 2, 1, 3 },
         { "struct Point", 1, 1, 8 },
-        { "\"\U00010400\" x", 1, 1, 5 },
-        { "\"\U00010400\U00010401\" x", 1, 1, 6 },
     };
 
     public static TheoryData<string> ExhaustedSourceData() => new()

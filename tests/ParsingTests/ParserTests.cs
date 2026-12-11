@@ -16,14 +16,16 @@ public class ParserTests
     public static TheoryData<string, string[]> FunctionOrderData() => new()
     {
         { "void show(int x) {} int main() {} int f(int a, int b) {}", new[] { "show", "main", "f" } },
+        { "int main() {} void show(int x) {} int f(int a, int b) {}", new[] { "main", "show", "f" } },
+        { "void show(int x) {} int f(int a, int b) {} int main() {}", new[] { "show", "f", "main" } },
     };
 
-    public static TheoryData<string, string, AstType, string[]> FunctionDeclarationData() => new()
+    public static TheoryData<string, string, AstType?, string[]> FunctionDeclarationData() => new()
     {
         { "int main() {}", "main", AstType.Int, Array.Empty<string>() },
-        { "void show(int x) {}", "show", AstType.Void, new[] { "x" } },
+        { "void show(int x) {}", "show", null, new[] { "x" } },
         { "int f(int a, int b) {}", "f", AstType.Int, new[] { "a", "b" } },
-        { "void reset() {}", "reset", AstType.Void, Array.Empty<string>() },
+        { "void reset() {}", "reset", null, Array.Empty<string>() },
         { "int sum(int a, int b, int c) {}", "sum", AstType.Int, new[] { "a", "b", "c" } },
     };
 
@@ -52,7 +54,7 @@ public class ParserTests
         { "int main() { x + 5; }", typeof(ExpressionStatement) },
         { "int main() { x * 5; }", typeof(ExpressionStatement) },
         { "int main() { (x); }", typeof(ExpressionStatement) },
-        { "int main() { f(); }", typeof(ExpressionStatement) },
+        { "int main() { f(); }", typeof(CallStatement) },
         { "int main() { 5; }", typeof(ExpressionStatement) },
         { "int main() { -x; }", typeof(ExpressionStatement) },
         { "int main() { f() + 2 * 3; }", typeof(ExpressionStatement) },
@@ -98,28 +100,29 @@ public class ParserTests
         },
     };
 
-    public static TheoryData<string> InvalidSyntaxData() => new()
+    public static TheoryData<string, int, int, string> InvalidSyntaxData() => new()
     {
-        string.Empty,
-        "int main() { int x; }",
-        "int main() { void x = 1; }",
-        "int main() { int f() {} }",
-        "int main() { x = y = 2; }",
-        "int main() { f(x = 2); }",
-        "int main() { f(1,); }",
-        "int main() { return 1 }",
-        "int f(int x,) {} int main() {}",
-        "int f(void x) {} int main() {}",
-        "int main() {} }",
-        "int main() { return 2147483648; }",
-        "int main() { return -2147483648; }",
+        { string.Empty, 1, 1, "Expected 'int' or 'void' but found end of file" },
+        { "int main() { int x; }", 1, 19, "Expected '=' but found ';'" },
+        { "int main() { void x = 1; }", 1, 14, "Expected expression but found 'void'" },
+        { "int main() { int f() {} }", 1, 19, "Expected '=' but found '('" },
+        { "int main() { x = y = 2; }", 1, 20, "Expected ';' but found '='" },
+        { "int main() { f(x = 2); }", 1, 18, "Expected ')' but found '='" },
+        { "int main() { f(1,); }", 1, 18, "Expected expression but found ')'" },
+        { "int main() { return 1 }", 1, 23, "Expected ';' but found '}'" },
+        { "int f(int x,) {} int main() {}", 1, 13, "Expected 'int' but found ')'" },
+        { "int f(void x) {} int main() {}", 1, 7, "Expected 'int' but found 'void'" },
+        { "int main() {} }", 1, 15, "Expected end of file but found '}'" },
+        { "int main() { return 2147483648; }", 1, 21, "Integer literal '2147483648' is out of range" },
+        { "int main() { return -2147483648; }", 1, 22, "Integer literal '2147483648' is out of range" },
+        { "int main() { int = 1; }", 1, 18, "Expected identifier but found '='" },
     };
 
-    public static TheoryData<string> InvalidLexicalData() => new()
+    public static TheoryData<string, int, int, string> InvalidLexicalData() => new()
     {
-        "@",
-        "int main() {} @",
-        "int main() { 1 & 2; }",
+        { "@", 1, 1, "Unexpected character '@'" },
+        { "int main() {} @", 1, 15, "Unexpected character '@'" },
+        { "int main() { 1 & 2; }", 1, 16, "Unexpected character '&', expected '&&'" },
     };
 
     public static TheoryData<string, int, int> InvalidAssignmentTargetData() => new()
@@ -132,16 +135,20 @@ public class ParserTests
         { "int main() { int x = 1; -x = 2; }", 1, 28 },
     };
 
-    public static TheoryData<string> SemanticErrorData() => new()
+    public static TheoryData<string, string[], AstType?, string[]> SemanticErrorData() => new()
     {
-        "int f() {}",
-        "void main() {}",
-        "int main(int x) {}",
-        "int main() {} int main() {}",
-        "int main() { unknown(); }",
-        "int main() { min(); }",
-        "int main() { printInt(1) + 2; }",
-        "int main() { x = 1; }",
+        { "int f() {}", new[] { "f" }, AstType.Int, Array.Empty<string>() },
+        { "void main() {}", new[] { "main" }, null, Array.Empty<string>() },
+        { "int main(int x) {}", new[] { "main" }, AstType.Int, new[] { "x" } },
+        { "int main() {} int main() {}", new[] { "main", "main" }, AstType.Int, Array.Empty<string>() },
+    };
+
+    public static TheoryData<string, Type, string> SemanticStatementData() => new()
+    {
+        { "int main() { unknown(); }", typeof(CallStatement), "unknown" },
+        { "int main() { min(); }", typeof(CallStatement), "min" },
+        { "int main() { printInt(1) + 2; }", typeof(ExpressionStatement), "printInt" },
+        { "int main() { x = 1; }", typeof(AssignmentStatement), "x" },
     };
 
     [Theory]
@@ -160,7 +167,7 @@ public class ParserTests
     [Theory]
     [MemberData(nameof(FunctionDeclarationData))]
     public void ParseProgram_FunctionDeclaration_BuildsExpectedNode(
-        string source, string expectedName, AstType expectedReturnType, string[] expectedParameterNames)
+        string source, string expectedName, AstType? expectedReturnType, string[] expectedParameterNames)
     {
         Parser parser = new(source);
 
@@ -196,8 +203,7 @@ public class ParserTests
         Assert.Equal(expectedOperator, value.Operator);
         Assert.Equal(expectedName, Assert.IsType<VariableExpression>(value.Left).Name);
         Assert.Equal(expectedOperand, Assert.IsType<IntegerLiteral>(value.Right).Value);
-        ExpressionStatement print = Assert.IsType<ExpressionStatement>(main.Body.Statements[2]);
-        CallExpression call = Assert.IsType<CallExpression>(print.Expression);
+        CallStatement call = Assert.IsType<CallStatement>(main.Body.Statements[2]);
         Assert.Equal("printInt", call.Name);
         Assert.Equal(expectedName, Assert.IsType<VariableExpression>(Assert.Single(call.Arguments)).Name);
     }
@@ -240,8 +246,7 @@ public class ParserTests
         ProgramNode program = parser.ParseProgram();
 
         FunctionDeclaration main = Assert.Single(program.Declarations);
-        ExpressionStatement statement = Assert.IsType<ExpressionStatement>(Assert.Single(main.Body.Statements));
-        CallExpression print = Assert.IsType<CallExpression>(statement.Expression);
+        CallStatement print = Assert.IsType<CallStatement>(Assert.Single(main.Body.Statements));
         Assert.Equal("printInt", print.Name);
         CallExpression outerCall = Assert.IsType<CallExpression>(Assert.Single(print.Arguments));
         Assert.Equal(expectedOuterName, outerCall.Name);
@@ -288,35 +293,115 @@ public class ParserTests
 
     [Theory]
     [MemberData(nameof(SemanticErrorData))]
-    public void ParseProgram_SemanticRestrictions_AreNotCheckedByParser(string source)
+    public void ParseProgram_SemanticRestrictions_AreNotCheckedByParser(
+        string source,
+        string[] expectedNames,
+        AstType? expectedReturnType,
+        string[] expectedParameterNames)
     {
         Parser parser = new(source);
 
         ProgramNode program = parser.ParseProgram();
 
-        Assert.NotEmpty(program.Declarations);
+        Assert.Equal(
+            expectedNames,
+            program.Declarations.Select(declaration => declaration.Name));
+
+        Assert.All(program.Declarations, declaration =>
+        {
+            Assert.Equal(expectedReturnType, declaration.ReturnType);
+            Assert.Equal(
+                expectedParameterNames,
+                declaration.Parameters.Select(parameter => parameter.Name));
+            Assert.All(
+                declaration.Parameters,
+                parameter => Assert.Equal(AstType.Int, parameter.ParameterType));
+            Assert.Empty(declaration.Body.Statements);
+        });
+    }
+
+    [Theory]
+    [MemberData(nameof(SemanticStatementData))]
+    public void ParseProgram_SemanticRestrictions_PreservesStatements(
+    string source, Type expectedStatementType, string expectedName)
+    {
+        Parser parser = new(source);
+
+        ProgramNode program = parser.ParseProgram();
+
+        FunctionDeclaration main = Assert.Single(program.Declarations);
+
+        Assert.Equal("main", main.Name);
+        Assert.Equal(AstType.Int, main.ReturnType);
+        Assert.Empty(main.Parameters);
+
+        Statement statement = Assert.Single(main.Body.Statements);
+        Assert.IsType(expectedStatementType, statement);
+
+        switch (statement)
+        {
+            case CallStatement call:
+                Assert.Equal(expectedName, call.Name);
+                Assert.Empty(call.Arguments);
+                break;
+
+            case ExpressionStatement expressionStatement:
+                BinaryExpression binary =
+                    Assert.IsType<BinaryExpression>(expressionStatement.Expression);
+
+                Assert.Equal(BinaryOperator.Add, binary.Operator);
+
+                CallExpression callExpression =
+                    Assert.IsType<CallExpression>(binary.Left);
+
+                Assert.Equal(expectedName, callExpression.Name);
+                Assert.Equal(
+                    1,
+                    Assert.IsType<IntegerLiteral>(
+                        Assert.Single(callExpression.Arguments)).Value);
+                Assert.Equal(
+                    2,
+                    Assert.IsType<IntegerLiteral>(binary.Right).Value);
+                break;
+
+            case AssignmentStatement assignment:
+                Assert.Equal(expectedName, assignment.Name);
+                Assert.Equal(
+                    1,
+                    Assert.IsType<IntegerLiteral>(assignment.Value).Value);
+                break;
+
+            default:
+                throw new InvalidOperationException("Unexpected statement type");
+        }
     }
 
     [Theory]
     [MemberData(nameof(InvalidSyntaxData))]
-    public void ParseProgram_InvalidSyntax_ThrowsSyntaxError(string source)
+    public void ParseProgram_InvalidSyntax_ThrowsSyntaxError(
+    string source, int expectedLine, int expectedColumn, string expectedMessage)
     {
         Parser parser = new(source);
 
         SyntaxError error = Assert.Throws<SyntaxError>(() => parser.ParseProgram());
 
-        Assert.NotEmpty(error.Message);
+        Assert.Equal(expectedMessage, error.Message);
+        Assert.Equal(expectedLine, error.Position.Line);
+        Assert.Equal(expectedColumn, error.Position.Column);
     }
 
     [Theory]
     [MemberData(nameof(InvalidLexicalData))]
-    public void ParseProgram_InvalidLexicalInput_ThrowsLexicalError(string source)
+    public void ParseProgram_InvalidLexicalInput_ThrowsLexicalError(
+        string source, int expectedLine, int expectedColumn, string expectedMessage)
     {
         Parser parser = new(source);
 
         LexicalError error = Assert.Throws<LexicalError>(() => parser.ParseProgram());
 
-        Assert.NotEmpty(error.Message);
+        Assert.Equal(expectedMessage, error.Message);
+        Assert.Equal(expectedLine, error.Position.Line);
+        Assert.Equal(expectedColumn, error.Position.Column);
     }
 
     [Theory]
