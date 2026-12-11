@@ -115,6 +115,28 @@ public class ParserTests
         { "int main() { f() + 2 * 3; }", typeof(ExpressionStatement) },
     };
 
+    public static TheoryData<string, BinaryOperator, BinaryOperator, BinaryOperator> BinaryExpressionTreeData() => new()
+    {
+        {
+            "int main() { return 10 - 3 - 2 * 4; }",
+            BinaryOperator.Subtract,
+            BinaryOperator.Subtract,
+            BinaryOperator.Multiply
+        },
+        {
+            "int main() { return 10 / 3 / (2 * 4); }",
+            BinaryOperator.Divide,
+            BinaryOperator.Divide,
+            BinaryOperator.Multiply
+        },
+        {
+            "int main() { return (10 + 3) * (2 - 4); }",
+            BinaryOperator.Multiply,
+            BinaryOperator.Add,
+            BinaryOperator.Subtract
+        },
+    };
+
     [Theory]
     [MemberData(nameof(FunctionOrderData))]
     public void ParseProgram_MultipleFunctions_PreservesOrder(string source, string[] expectedNames)
@@ -302,5 +324,32 @@ public class ParserTests
 
         FunctionDeclaration main = Assert.IsType<FunctionDeclaration>(Assert.Single(program.Declarations));
         Assert.IsType(expectedType, Assert.Single(main.Body.Statements));
+    }
+
+    [Theory]
+    [MemberData(nameof(BinaryExpressionTreeData))]
+    public void ParseProgram_BinaryExpressionTree_BuildsExpectedStructure(
+        string source, BinaryOperator expectedRootOperator, BinaryOperator expectedLeftOperator, BinaryOperator expectedRightOperator)
+    {
+        Parser parser = new(source);
+
+        ProgramNode program = parser.ParseProgram();
+
+        FunctionDeclaration main = Assert.IsType<FunctionDeclaration>(Assert.Single(program.Declarations));
+
+        ReturnStatement statement = Assert.IsType<ReturnStatement>(Assert.Single(main.Body.Statements));
+
+        BinaryExpression root = Assert.IsType<BinaryExpression>(statement.Expression);
+        BinaryExpression left = Assert.IsType<BinaryExpression>(root.Left);
+        BinaryExpression right = Assert.IsType<BinaryExpression>(root.Right);
+
+        Assert.Equal(expectedRootOperator, root.Operator);
+        Assert.Equal(expectedLeftOperator, left.Operator);
+        Assert.Equal(expectedRightOperator, right.Operator);
+
+        Assert.Equal(10, Assert.IsType<IntegerLiteral>(left.Left).Value);
+        Assert.Equal(3, Assert.IsType<IntegerLiteral>(left.Right).Value);
+        Assert.Equal(2, Assert.IsType<IntegerLiteral>(right.Left).Value);
+        Assert.Equal(4, Assert.IsType<IntegerLiteral>(right.Right).Value);
     }
 }
