@@ -30,12 +30,12 @@ public class Lexer(string source)
 
         char c = Advance();
 
-        if (IsAsciiLetter(c) || c == '_')
+        if (char.IsAsciiLetter(c) || c == '_')
         {
             return ScanIdentifierOrKeyword();
         }
 
-        if (IsAsciiDigit(c))
+        if (char.IsAsciiDigit(c))
         {
             return ScanNumber();
         }
@@ -164,7 +164,7 @@ public class Lexer(string source)
 
     private Token ScanIdentifierOrKeyword()
     {
-        while (IsAsciiLetterOrDigit(Peek()) || Peek() == '_')
+        while (char.IsAsciiLetterOrDigit(Peek()) || Peek() == '_')
         {
             Advance();
         }
@@ -181,7 +181,7 @@ public class Lexer(string source)
 
     private Token ScanNumber()
     {
-        while (IsAsciiDigit(Peek()))
+        while (char.IsAsciiDigit(Peek()))
         {
             Advance();
         }
@@ -245,20 +245,5 @@ public class Lexer(string source)
     {
         _faulted = true;
         return new Token(TokenType.Error, CurrentLexeme(), _tokenStart, message);
-    }
-
-    private static bool IsAsciiLetter(char c)
-    {
-        return (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z');
-    }
-
-    private static bool IsAsciiDigit(char c)
-    {
-        return c >= '0' && c <= '9';
-    }
-
-    private static bool IsAsciiLetterOrDigit(char c)
-    {
-        return IsAsciiLetter(c) || IsAsciiDigit(c);
     }
 }
