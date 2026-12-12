@@ -73,13 +73,7 @@ public sealed class AstEvaluator : IAstVisitor
 
         foreach (FunctionDeclaration function in node.Declarations)
         {
-            if (_builtins.ContainsKey(function.Name)
-                || !_functions.TryAdd(function.Name, function))
-            {
-                throw new SemanticError(
-                    $"Duplicate function '{function.Name}'",
-                    function.Position);
-            }
+            function.Accept(this);
         }
 
         if (!_functions.TryGetValue("main", out FunctionDeclaration? main))
@@ -97,10 +91,17 @@ public sealed class AstEvaluator : IAstVisitor
 
     public void Visit(FunctionDeclaration node)
     {
+        if (_builtins.ContainsKey(node.Name) || !_functions.TryAdd(node.Name, node))
+        {
+            throw new SemanticError(
+                $"Duplicate function '{node.Name}'",
+                node.Position);
+        }
     }
 
     public void Visit(ParameterDeclaration node)
     {
+        EnsureNameAvailable(node.Name, node.Position);
     }
 
     public void Visit(VariableDeclaration node)
@@ -384,7 +385,7 @@ public sealed class AstEvaluator : IAstVisitor
             {
                 ParameterDeclaration parameter = function.Parameters[i];
 
-                EnsureNameAvailable(parameter.Name, parameter.Position);
+                parameter.Accept(this);
                 frame.Scope.Declare(parameter.Name, arguments[i]);
             }
 
