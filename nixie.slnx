@@ -26,4 +26,7 @@
 	<Folder Name="/tests/InterpretationTests/">
 		<Project Path="tests/InterpretationTests/InterpretationTests.csproj" />
 	</Folder>
+	<Folder Name="/tests/ParsingTests/">
+		<Project Path="tests/ParsingTests/ParsingTests.csproj" />
+	</Folder>
 </Solution>

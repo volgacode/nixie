@@ -1,4 +1,4 @@
-﻿<Project Sdk="Microsoft.NET.Sdk">
+<Project Sdk="Microsoft.NET.Sdk">
 	<ItemGroup>
 		<ProjectReference Include="..\Ast\Ast.csproj" />
 		<ProjectReference Include="..\Diagnostics\Diagnostics.csproj" />

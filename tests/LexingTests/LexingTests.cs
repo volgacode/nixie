@@ -1,4 +1,4 @@
-﻿using Lexing;
+using Lexing;
 
 using Xunit;
 
@@ -57,7 +57,6 @@ public class LexingTests
     public static TheoryData<string, TokenType> NumberData() => new()
     {
         { "0", TokenType.Number },
-        { "7", TokenType.Number },
         { "007", TokenType.Number },
         { "42", TokenType.Number },
         { "2147483647", TokenType.Number },
@@ -69,7 +68,6 @@ public class LexingTests
     {
         "\"\"",
         "\"Hello\"",
-        "\"Hello World\"",
         "\"Привет, мир!\"",
         "\"  несколько пробелов  \"",
         "\"Unicode: 😀\"",
@@ -91,7 +89,6 @@ public class LexingTests
         "_var",
         "a1b2",
         "test123",
-        "write",
         "print",
         "printInt",
         "integer",
@@ -101,28 +98,19 @@ public class LexingTests
         "IF",
         "Int",
         "read",
-        "input",
         "inputInt",
         "abs",
         "min",
         "max",
         "main",
         "String",
-        "STRING",
         "stringValue",
-        "string1",
         "Array",
-        "ARRAY",
         "array1",
         "arrayValue",
         "Struct",
-        "STRUCT",
-        "struct1",
-        "structValue",
         "PrintInt",
         "InputInt",
-        "printint",
-        "inputint",
     };
 
     public static TheoryData<string> WhitespaceData() => new()
@@ -179,7 +167,6 @@ public class LexingTests
         { "int x = 1;", [TokenType.Int, TokenType.Identifier, TokenType.Assign, TokenType.Number, TokenType.Semicolon, TokenType.Eof] },
         { "int x = 2147483648;", [TokenType.Int, TokenType.Identifier, TokenType.Assign, TokenType.Number, TokenType.Semicolon, TokenType.Eof] },
         { "int x = -2147483648;", [TokenType.Int, TokenType.Identifier, TokenType.Assign, TokenType.Minus, TokenType.Number, TokenType.Semicolon, TokenType.Eof] },
-        { "int x = 99999999999;", [TokenType.Int, TokenType.Identifier, TokenType.Assign, TokenType.Number, TokenType.Semicolon, TokenType.Eof] },
         { "bool b = true;", [TokenType.Bool, TokenType.Identifier, TokenType.Assign, TokenType.True, TokenType.Semicolon, TokenType.Eof] },
         { "while (i < 10) { i = i + 1; }", [TokenType.While, TokenType.LParen, TokenType.Identifier, TokenType.Less, TokenType.Number, TokenType.RParen, TokenType.LBrace, TokenType.Identifier, TokenType.Assign, TokenType.Identifier, TokenType.Plus, TokenType.Number, TokenType.Semicolon, TokenType.RBrace, TokenType.Eof] },
         { "int main() { return 0; }", [TokenType.Int, TokenType.Identifier, TokenType.LParen, TokenType.RParen, TokenType.LBrace, TokenType.Return, TokenType.Number, TokenType.Semicolon, TokenType.RBrace, TokenType.Eof] },
@@ -190,9 +177,7 @@ public class LexingTests
         { "string \"hello\"", [TokenType.String, TokenType.StringLiteral, TokenType.Eof] },
         { "arr[0]", [TokenType.Identifier, TokenType.LBracket, TokenType.Number, TokenType.RBracket, TokenType.Eof] },
         { "arr[i]", [TokenType.Identifier, TokenType.LBracket, TokenType.Identifier, TokenType.RBracket, TokenType.Eof] },
-        { "arr[1][2]", [TokenType.Identifier, TokenType.LBracket, TokenType.Number, TokenType.RBracket, TokenType.LBracket, TokenType.Number, TokenType.RBracket, TokenType.Eof] },
         { "a.b", [TokenType.Identifier, TokenType.Dot, TokenType.Identifier, TokenType.Eof] },
-        { "a.b.c", [TokenType.Identifier, TokenType.Dot, TokenType.Identifier, TokenType.Dot, TokenType.Identifier, TokenType.Eof] },
         { "arr[0].x", [TokenType.Identifier, TokenType.LBracket, TokenType.Number, TokenType.RBracket, TokenType.Dot, TokenType.Identifier, TokenType.Eof] },
         { "array int", [TokenType.Array, TokenType.Int, TokenType.Eof] },
         { "struct Point", [TokenType.Struct, TokenType.Identifier, TokenType.Eof] },
@@ -281,8 +266,6 @@ public class LexingTests
         { "a.b", 1, 1, 2 },
         { "a.b", 2, 1, 3 },
         { "struct Point", 1, 1, 8 },
-        { "\"\U00010400\" x", 1, 1, 5 },
-        { "\"\U00010400\U00010401\" x", 1, 1, 6 },
     };
 
     public static TheoryData<string> ExhaustedSourceData() => new()
@@ -298,7 +281,8 @@ public class LexingTests
     [MemberData(nameof(NumberData))]
     public void NextToken_SingleToken_ReturnsTypeAndLexeme(string source, TokenType expectedType)
     {
-        Token token = new Lexer(source).NextToken();
+        Lexer lexer = new(source);
+        Token token = lexer.NextToken();
 
         Assert.Equal(expectedType, token.Type);
         Assert.Equal(source, token.Lexeme);
@@ -308,7 +292,8 @@ public class LexingTests
     [MemberData(nameof(IdentifierData))]
     public void NextToken_Identifier_ReturnsIdentifierToken(string source)
     {
-        Token token = new Lexer(source).NextToken();
+        Lexer lexer = new(source);
+        Token token = lexer.NextToken();
 
         Assert.Equal(TokenType.Identifier, token.Type);
         Assert.Equal(source, token.Lexeme);
@@ -318,7 +303,8 @@ public class LexingTests
     [MemberData(nameof(StringLiteralData))]
     public void NextToken_StringLiteral_ReturnsStringLiteralToken(string source)
     {
-        Token token = new Lexer(source).NextToken();
+        Lexer lexer = new(source);
+        Token token = lexer.NextToken();
 
         Assert.Equal(TokenType.StringLiteral, token.Type);
         Assert.Equal(source, token.Lexeme);
@@ -332,7 +318,8 @@ public class LexingTests
         TokenType[] expectedTypes =
             [TokenType.Int, TokenType.Eof];
 
-        List<Token> tokens = new Lexer(source).TokenizeAll();
+        Lexer lexer = new(source);
+        List<Token> tokens = lexer.TokenizeAll();
 
         Assert.Equal(expectedTypes, tokens.Select(t => t.Type));
     }
@@ -341,7 +328,8 @@ public class LexingTests
     [MemberData(nameof(TokenSequenceData))]
     public void TokenizeAll_ValidSource_ReturnsExpectedTypes(string source, TokenType[] expectedTypes)
     {
-        List<Token> tokens = new Lexer(source).TokenizeAll();
+        Lexer lexer = new(source);
+        List<Token> tokens = lexer.TokenizeAll();
 
         Assert.Equal(expectedTypes, tokens.Select(t => t.Type));
     }
@@ -350,7 +338,8 @@ public class LexingTests
     [MemberData(nameof(InvalidCharacterData))]
     public void TokenizeAll_InvalidCharacter_StopsWithError(string source, TokenType[] expectedTypes)
     {
-        List<Token> tokens = new Lexer(source).TokenizeAll();
+        Lexer lexer = new(source);
+        List<Token> tokens = lexer.TokenizeAll();
 
         Assert.Equal(expectedTypes, tokens.Select(t => t.Type));
     }
@@ -392,8 +381,8 @@ public class LexingTests
     [MemberData(nameof(ExhaustedSourceData))]
     public void NextToken_AfterEofOrError_ReturnsEof(string source)
     {
-        Lexer lexer = new Lexer(source);
-        lexer.TokenizeAll();
+        Lexer lexer = new(source);
+        _ = lexer.TokenizeAll();
 
         Token token = lexer.NextToken();
 

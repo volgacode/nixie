@@ -19,9 +19,10 @@ public class InterpreterTests
         { "int main() { printInt(1); }", true, "1\n" },
     };
 
-    public static TheoryData<string> MissingFileData() => new()
+    public static TheoryData<bool> MissingFileData() => new()
     {
-        "missing.nix",
+        true,
+        false,
     };
 
     [Theory]
@@ -37,9 +38,15 @@ public class InterpreterTests
 
     [Theory]
     [MemberData(nameof(MissingFileData))]
-    public void Run_MissingFile_ReportsToStderrAndReturnsTwo(string fileName)
+    public void Run_MissingFile_ReportsToStderrAndReturnsTwo(bool parentDirectoryExists)
     {
-        string path = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString(), fileName);
+        string tempDirectory = Path.GetTempPath();
+        string uniqueName = Guid.NewGuid().ToString();
+
+        string path = parentDirectoryExists
+            ? Path.Combine(tempDirectory, uniqueName + ".nix")
+            : Path.Combine(tempDirectory, uniqueName, "missing.nix");
+
         using StringReader stdin = new(string.Empty);
 
         InterpreterTestRunner.RunResult result = InterpreterTestRunner.Run([path], stdin);

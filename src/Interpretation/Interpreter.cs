@@ -12,10 +12,9 @@ namespace Interpretation;
 
 public static class Interpreter
 {
+    private const int ExitSuccess = 0;
     private const int ExitProgramError = 1;
     private const int ExitUsageError = 2;
-
-    private const int ExitCodeMask = 0xFF;
 
     public static int Main(string[] args)
     {
@@ -51,15 +50,23 @@ public static class Interpreter
             AstEvaluator evaluator = new(stdin, stdout);
             program.Accept(evaluator);
             stdout.Flush();
-            return evaluator.ExitCode & ExitCodeMask;
+            return ExitSuccess;
+        }
+        catch (RuntimeError e)
+        {
+            return ReportError(stdout, stderr, path, "runtime error", e);
+        }
+        catch (SemanticError e)
+        {
+            return ReportError(stdout, stderr, path, "semantic error", e);
         }
         catch (SyntaxError e)
         {
             return ReportError(stdout, stderr, path, "syntax error", e);
         }
-        catch (RuntimeError e)
+        catch (LexicalError e)
         {
-            return ReportError(stdout, stderr, path, "runtime error", e);
+            return ReportError(stdout, stderr, path, "lexical error", e);
         }
     }
 
