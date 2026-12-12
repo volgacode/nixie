@@ -378,19 +378,19 @@ public class AcceptanceTests
     public static TheoryData<string, string, int, int, string, string> InputErrorData() => new()
     {
         { "int main() { printInt(inputInt()); }", string.Empty, 1, 23, "unexpected end of input", string.Empty },
-        { "int main() { printInt(inputInt()); }", "\n", 1, 23, "not a valid 32-bit integer", string.Empty },
-        { "int main() { printInt(inputInt()); }", "abc\n", 1, 23, "not a valid 32-bit integer", string.Empty },
-        { "int main() { printInt(inputInt()); }", "1 2\n", 1, 23, "not a valid 32-bit integer", string.Empty },
-        { "int main() { printInt(inputInt()); }", "3000000000\n", 1, 23, "not a valid 32-bit integer", string.Empty },
-        { "int main() { printInt(inputInt()); }", "-2147483648\n", 1, 23, "not a valid 32-bit integer", string.Empty },
-        { "int main() { printInt(inputInt()); }", "   \n", 1, 23, "not a valid 32-bit integer", string.Empty },
-        { "int main() { printInt(inputInt()); }", "42\0\n", 1, 23, "not a valid 32-bit integer", string.Empty },
-        { "int main() { printInt(inputInt()); }", "\v42\n", 1, 23, "not a valid 32-bit integer", string.Empty },
-        { "int main() { printInt(inputInt()); }", "\u00A042\n", 1, 23, "not a valid 32-bit integer", string.Empty },
-        { "int main() { printInt(inputInt()); }", "+\n", 1, 23, "not a valid 32-bit integer", string.Empty },
-        { "int main() { printInt(inputInt()); }", "-\n", 1, 23, "not a valid 32-bit integer", string.Empty },
-        { "int main() { printInt(inputInt()); }", "\u0661\u0662\n", 1, 23, "not a valid 32-bit integer", string.Empty },
-        { "int main() { printInt(inputInt()); }", "+ 42\n", 1, 23, "not a valid 32-bit integer", string.Empty },
+        { "int main() { printInt(inputInt()); }", "\n", 1, 23, "not a valid symmetric 32-bit integer", string.Empty },
+        { "int main() { printInt(inputInt()); }", "abc\n", 1, 23, "not a valid symmetric 32-bit integer", string.Empty },
+        { "int main() { printInt(inputInt()); }", "1 2\n", 1, 23, "not a valid symmetric 32-bit integer", string.Empty },
+        { "int main() { printInt(inputInt()); }", "3000000000\n", 1, 23, "not a valid symmetric 32-bit integer", string.Empty },
+        { "int main() { printInt(inputInt()); }", "-2147483648\n", 1, 23, "not a valid symmetric 32-bit integer", string.Empty },
+        { "int main() { printInt(inputInt()); }", "   \n", 1, 23, "not a valid symmetric 32-bit integer", string.Empty },
+        { "int main() { printInt(inputInt()); }", "42\0\n", 1, 23, "not a valid symmetric 32-bit integer", string.Empty },
+        { "int main() { printInt(inputInt()); }", "\v42\n", 1, 23, "not a valid symmetric 32-bit integer", string.Empty },
+        { "int main() { printInt(inputInt()); }", "\u00A042\n", 1, 23, "not a valid symmetric 32-bit integer", string.Empty },
+        { "int main() { printInt(inputInt()); }", "+\n", 1, 23, "not a valid symmetric 32-bit integer", string.Empty },
+        { "int main() { printInt(inputInt()); }", "-\n", 1, 23, "not a valid symmetric 32-bit integer", string.Empty },
+        { "int main() { printInt(inputInt()); }", "\u0661\u0662\n", 1, 23, "not a valid symmetric 32-bit integer", string.Empty },
+        { "int main() { printInt(inputInt()); }", "+ 42\n", 1, 23, "not a valid symmetric 32-bit integer", string.Empty },
     };
 
     public static TheoryData<string, int, int, string> SemanticErrorData() => new()
