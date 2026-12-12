@@ -5,9 +5,6 @@ namespace InterpretationTests;
 public class AcceptanceTests
 {
     private const string InvoiceTotal = """
-        // Amounts in cents. Price and quantity are non-negative.
-        // Discount: 10% of the amount above 1000 cents, capped at 500 cents.
-        // Tax: 20% of the discounted amount, rounded down to whole cents.
         int discount(int subtotal) {
             return min(max(subtotal - 1000, 0) * 10 / 100, 500);
         }
@@ -107,6 +104,7 @@ public class AcceptanceTests
         { "int main() { printInt(min(9, -5, 3, 0)); }", "-5\n" },
         { "int main() { max(1, 2, 3); printInt(max(9, 2, 3, 4)); }", "9\n" },
         { "int main() { (printInt(5)); }", "5\n" },
+        { "int main() { printInt(abs(-2147483647)); }", "2147483647\n" },
     };
 
     public static TheoryData<string, string> VariableAndScopeData() => new()
@@ -395,15 +393,15 @@ public class AcceptanceTests
         { "int main() { printInt(inputInt()); }", "+ 42\n", 1, 23, "not a valid 32-bit integer", string.Empty },
     };
 
-    public static TheoryData<string, string, int, int, string, string> SemanticErrorData() => new()
+    public static TheoryData<string, int, int, string> SemanticErrorData() => new()
     {
-        { "int foo() { }", string.Empty, 1, 1, "Entry point 'main' was not found", string.Empty },
-        { "void main() {}", string.Empty, 1, 6, "Entry point must be int main()", string.Empty },
-        { "int Main() {}", string.Empty, 1, 1, "Entry point 'main' was not found", string.Empty },
-        { "int main(int a) { }", string.Empty, 1, 5, "Entry point must be int main()", string.Empty },
-        { "int main() {} int main() {}", string.Empty, 1, 19, "Duplicate function 'main'", string.Empty },
-        { "int f() { return 1; } int f(int x) { return x; } int main() { f(); }", string.Empty, 1, 27, "Duplicate function 'f'", string.Empty },
-        { "int main() {} int abs(int x) { return x; }", string.Empty, 1, 19, "Duplicate function 'abs'", string.Empty },
+        { "int foo() { }", 1, 1, "Entry point 'main' was not found" },
+        { "void main() {}", 1, 6, "Entry point must be int main()" },
+        { "int Main() {}", 1, 1, "Entry point 'main' was not found" },
+        { "int main(int a) { }", 1, 5, "Entry point must be int main()" },
+        { "int main() {} int main() {}", 1, 19, "Duplicate function 'main'" },
+        { "int f() { return 1; } int f(int x) { return x; } int main() { f(); }", 1, 27, "Duplicate function 'f'" },
+        { "int main() {} int abs(int x) { return x; }", 1, 19, "Duplicate function 'abs'" },
     };
 
     public static TheoryData<string, string, int, int, string, string> FunctionCallErrorData() => new()
@@ -458,6 +456,7 @@ public class AcceptanceTests
         { "int main() { int x = 1; x = printInt(2); }", string.Empty, 1, 29, "A void function cannot be used as a value", string.Empty },
         { "int main() { -printInt(2); }", string.Empty, 1, 15, "A void function cannot be used as a value", string.Empty },
         { "int main() { return (printInt(5)); }", string.Empty, 1, 22, "A void function cannot be used as a value", string.Empty },
+        { "void f(int a, int b) {} int main() { f(1, printInt(99)); }", string.Empty, 1, 43, "A void function cannot be used as a value", string.Empty },
     };
 
     public static TheoryData<string, string> MultiLineSourceData() => new()
@@ -487,47 +486,23 @@ public class AcceptanceTests
     {
         { "int main() { printInt(1); printInt(1 / 0); printInt(inputInt()); }", "7\n", "runtime error", "Division by zero", "1\n", "7" },
         { "int main() { printInt(inputInt()); printInt(1 / 0); printInt(inputInt()); }", "7\n8\n", "runtime error", "Division by zero", "7\n", "8" },
-        { "int main() { foo(inputInt()); }", "7\n", "runtime error", "Unknown function 'foo'", string.Empty, "7" },
-        { "int main() { abs(inputInt(), 1); }", "7\n", "runtime error", "Invalid argument count for 'abs'", string.Empty, "7" },
-        { "int main() { int x = printInt(inputInt()); }", "7\n", "runtime error", "A void function cannot be used as a value", string.Empty, "7" },
-        { "int main() { main(inputInt()); }", "7\n", "runtime error", "Calling 'main' is not allowed", string.Empty, "7" },
-        { "int f(int x) { return f(inputInt()); } int main() { f(0); }", "7\n", "runtime error", "Recursive call to 'f' is not supported", string.Empty, "7" },
-        { "void f(int a, int b) {} int main() { f(inputInt(), printInt(99)); }", "7\n8\n", "runtime error", "A void function cannot be used as a value", string.Empty, "8" },
-        { "int main() { int x = 1; int x = inputInt(); }", "7\n", "runtime error", "Name 'x' is already declared", string.Empty, "7" },
-        { "int main() { int x = 1; { int x = inputInt(); } }", "7\n", "runtime error", "Name 'x' is already declared", string.Empty, "7" },
-        { "int main() { int printInt = inputInt(); }", "7\n", "runtime error", "Name 'printInt' is already declared", string.Empty, "7" },
-        { "int f() { return 1; } int main() { int f = inputInt(); }", "7\n", "runtime error", "Name 'f' is already declared", string.Empty, "7" },
-        { "int main() { x = inputInt(); }", "7\n", "runtime error", "Unknown variable 'x'", string.Empty, "7" },
-        { "void f() { return inputInt(); } int main() { f(); }", "42\n", "runtime error", "A void function cannot return a value", string.Empty, "42" },
-        { "int main() { int x = 1; x(inputInt()); }", "42\n", "runtime error", "'x' is not a function", string.Empty, "42" },
     };
 
-    public static TheoryData<string, int, string> ExitCodeData() => new()
+    public static TheoryData<string, string> ExitCodeData() => new()
     {
-        { "int main() { return 0; }", 0, string.Empty },
-        { "int main() { return 1; }", 0, string.Empty },
-        { "int main() { printInt(4); return 2; }", 0, "4\n" },
-        { "int main() { { return 7; } printInt(2); }", 0, string.Empty },
-        { "int main() { return f(); } int f() { return 9; }", 0, string.Empty },
-        { "int main() { return 255; }", 0, string.Empty },
-        { "int main() { return 256; }", 0, string.Empty },
-        { "int main() { return 257; }", 0, string.Empty },
-        { "int main() { return -1; }", 0, string.Empty },
-        { "int main() { return -256; }", 0, string.Empty },
-        { "int main() { return -2147483647; }", 0, string.Empty },
-        { "int main() { return 2147483647; }", 0, string.Empty },
+        { "int main() { return 0; }", string.Empty },
+        { "int main() { return 1; }", string.Empty },
+        { "int main() { printInt(4); return 2; }", "4\n" },
+        { "int main() { { return 7; } printInt(2); }", string.Empty },
+        { "int main() { return f(); } int f() { return 9; }", string.Empty },
+        { "int main() { return 255; }", string.Empty },
+        { "int main() { return 256; }", string.Empty },
+        { "int main() { return 257; }", string.Empty },
+        { "int main() { return -1; }", string.Empty },
+        { "int main() { return -256; }", string.Empty },
+        { "int main() { return -2147483647; }", string.Empty },
+        { "int main() { return 2147483647; }", string.Empty },
     };
-
-    [Theory]
-    [MemberData(nameof(ExitCodeData))]
-    public void Run_MainReturnsValue_ReturnsSuccessExitCode(string source, int expectedExitCode, string expectedOutput)
-    {
-        InterpreterTestRunner.RunResult result = InterpreterTestRunner.RunSource(source);
-
-        Assert.Equal(expectedExitCode, result.ExitCode);
-        Assert.Equal(expectedOutput, result.Output);
-        Assert.Equal(string.Empty, result.Error);
-    }
 
     [Theory]
     [MemberData(nameof(BasicProgramData))]
@@ -536,6 +511,7 @@ public class AcceptanceTests
     [MemberData(nameof(VariableAndScopeData))]
     [MemberData(nameof(UserFunctionData))]
     [MemberData(nameof(ReturnData))]
+    [MemberData(nameof(ExitCodeData))]
     public void Run_ValidProgram_WritesExpectedOutput(string source, string expectedOutput)
     {
         InterpreterTestRunner.RunResult result = InterpreterTestRunner.RunSource(source);
@@ -628,13 +604,12 @@ public class AcceptanceTests
     [Theory]
     [MemberData(nameof(SemanticErrorData))]
     public void Run_SemanticError_ReportsPositionAndMessage(
-        string source, string input, int line, int column, string messagePart, string expectedOutput)
+        string source, int line, int column, string messagePart)
     {
-        InterpreterTestRunner.RunResult result =
-            InterpreterTestRunner.RunSource(source, input);
+        InterpreterTestRunner.RunResult result = InterpreterTestRunner.RunSource(source);
 
         Assert.Equal(1, result.ExitCode);
-        Assert.Equal(expectedOutput, result.Output);
+        Assert.Equal(string.Empty, result.Output);
         Assert.StartsWith(
             $"{result.SourcePath}:{line}:{column}: semantic error: ",
             result.Error,

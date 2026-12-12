@@ -10,7 +10,7 @@ public abstract class ErrorException(string message, SourcePosition position)
     public SourcePosition Position { get; } = position;
 
     public sealed class RuntimeError(string message, SourcePosition position)
-    : ErrorException(message, position);
+        : ErrorException(message, position);
 
     public sealed class SemanticError(string message, SourcePosition position)
         : ErrorException(message, position);

@@ -31,7 +31,7 @@ public sealed class AstEvaluator : IAstVisitor
             ["printInt"] = new(
                 1,
                 1,
-                null,
+                AstType.Void,
                 (arguments, _) =>
                 {
                     _output.Write(arguments[0].ToString(CultureInfo.InvariantCulture) + "\n");
@@ -48,8 +48,7 @@ public sealed class AstEvaluator : IAstVisitor
                 1,
                 1,
                 AstType.Int,
-                static (arguments, position) =>
-                    CheckedResult(Math.Abs((long)arguments[0]), "abs", position)),
+                static (arguments, _) => Math.Abs(arguments[0])),
 
             ["min"] = new(
                 1,
@@ -98,25 +97,17 @@ public sealed class AstEvaluator : IAstVisitor
 
     public void Visit(FunctionDeclaration node)
     {
-        ExecuteStatements(node.Body);
     }
 
     public void Visit(ParameterDeclaration node)
     {
-        int value = _values.Pop();
-
-        DeclareVariable(
-            node.Name,
-            () => value,
-            node.Position);
     }
 
     public void Visit(VariableDeclaration node)
     {
-        DeclareVariable(
-            node.Name,
-            () => EvaluateValue(node.Initializer),
-            node.Position);
+        EnsureNameAvailable(node.Name, node.Position);
+        int value = EvaluateValue(node.Initializer);
+        CurrentFrame.Scope.Declare(node.Name, value);
     }
 
     public void Visit(BlockStatement node)
@@ -150,7 +141,7 @@ public sealed class AstEvaluator : IAstVisitor
     {
         CallFrame frame = CurrentFrame;
 
-        if (frame.Function.ReturnType is null)
+        if (frame.Function.ReturnType == AstType.Void)
         {
             if (node.Expression is not null)
             {
@@ -172,12 +163,18 @@ public sealed class AstEvaluator : IAstVisitor
 
     public void Visit(ExpressionStatement node)
     {
-        _ = EvaluateValue(node.Expression);
-    }
-
-    public void Visit(CallStatement node)
-    {
-        _ = InvokeCall(node.Name, node.Arguments, node.CallPosition, allowVoid: true);
+        if (node.Expression is CallExpression call)
+        {
+            _ = InvokeCall(
+                call.Name,
+                call.Arguments,
+                call.Position,
+                allowVoid: true);
+        }
+        else
+        {
+            _ = EvaluateValue(node.Expression);
+        }
     }
 
     public void Visit(IntegerLiteral node)
@@ -198,8 +195,7 @@ public sealed class AstEvaluator : IAstVisitor
 
         int result = node.Operator switch
         {
-            UnaryOperator.Negate => CheckedResult(
-                -(long)operand, "-", node.Position),
+            UnaryOperator.Negate => -operand,
 
             _ => throw new InvalidOperationException(
                 $"Unexpected unary operator '{node.Operator}'"),
@@ -273,16 +269,6 @@ public sealed class AstEvaluator : IAstVisitor
         }
     }
 
-    private void DeclareVariable(
-        string name,
-        Func<int> getValue,
-        SourcePosition position)
-    {
-        EnsureNameAvailable(name, position);
-        int value = getValue();
-        CurrentFrame.Scope.Declare(name, value);
-    }
-
     private Scope ResolveVariable(string name, SourcePosition position)
     {
         return CurrentFrame.Scope.Find(name)
@@ -319,7 +305,7 @@ public sealed class AstEvaluator : IAstVisitor
             }
 
             EnsureValueAllowed(
-                builtin.ReturnType is null,
+                builtin.ReturnType == AstType.Void,
                 allowVoid,
                 position);
 
@@ -346,7 +332,7 @@ public sealed class AstEvaluator : IAstVisitor
         }
 
         EnsureValueAllowed(
-            function.ReturnType is null,
+            function.ReturnType == AstType.Void,
             allowVoid,
             position);
 
@@ -372,8 +358,7 @@ public sealed class AstEvaluator : IAstVisitor
         }
     }
 
-    private int[] EvaluateArguments(
-    IReadOnlyList<Expression> expressions)
+    private int[] EvaluateArguments(IReadOnlyList<Expression> expressions)
     {
         int[] arguments = new int[expressions.Count];
 
@@ -397,13 +382,15 @@ public sealed class AstEvaluator : IAstVisitor
         {
             for (int i = 0; i < arguments.Length; i++)
             {
-                _values.Push(arguments[i]);
-                function.Parameters[i].Accept(this);
+                ParameterDeclaration parameter = function.Parameters[i];
+
+                EnsureNameAvailable(parameter.Name, parameter.Position);
+                frame.Scope.Declare(parameter.Name, arguments[i]);
             }
 
-            function.Accept(this);
+            ExecuteStatements(function.Body);
 
-            if (function.ReturnType is null)
+            if (function.ReturnType == AstType.Void)
             {
                 return null;
             }
@@ -435,7 +422,7 @@ public sealed class AstEvaluator : IAstVisitor
             throw new RuntimeError("Division by zero", position);
         }
 
-        return CheckedResult((long)left / right, "/", position);
+        return left / right;
     }
 
     private static int CheckedResult(long result, string operation, SourcePosition position)
@@ -480,6 +467,6 @@ public sealed class AstEvaluator : IAstVisitor
     private sealed record BuiltinFunction(
         int MinArguments,
         int MaxArguments,
-        AstType? ReturnType,
+        AstType ReturnType,
         Func<int[], SourcePosition, int?> Invoke);
 }

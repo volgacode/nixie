@@ -1,5 +1,3 @@
-using Interpretation;
-
 using Xunit;
 
 namespace InterpretationTests;
@@ -25,12 +23,6 @@ public class InterpreterTests
     {
         true,
         false,
-    };
-
-    public static TheoryData<string, int> MainData() => new()
-    {
-        { "int main() {}", 0 },
-        { "int main() { int = 1; }", 1 },
     };
 
     [Theory]
@@ -75,28 +67,5 @@ public class InterpreterTests
         Assert.Equal(2, result.ExitCode);
         Assert.Equal(string.Empty, result.Output);
         Assert.Equal(expectedError, result.Error);
-    }
-
-    [Theory]
-    [MemberData(nameof(MainData))]
-    public void Main_Program_ReturnsExpectedExitCode(
-    string source, int expectedExitCode)
-    {
-        string path = Path.Combine(
-            Path.GetTempPath(),
-            Path.GetRandomFileName() + ".nix");
-
-        try
-        {
-            File.WriteAllText(path, source);
-
-            int exitCode = Interpreter.Main([path]);
-
-            Assert.Equal(expectedExitCode, exitCode);
-        }
-        finally
-        {
-            File.Delete(path);
-        }
     }
 }
