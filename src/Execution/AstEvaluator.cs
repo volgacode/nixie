@@ -458,7 +458,7 @@ public sealed class AstEvaluator : IAstVisitor
             || value < MinIntegerValue)
         {
             throw new RuntimeError(
-                "inputInt(): input line is not a valid 32-bit integer",
+                "inputInt(): input line is not a valid symmetric 32-bit integer",
                 position);
         }
 
