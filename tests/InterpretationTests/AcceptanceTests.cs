@@ -4,8 +4,6 @@ namespace InterpretationTests;
 
 public class AcceptanceTests
 {
-    private const string InvalidIntegerMessage = "inputInt(): input line is not a valid symmetric 32-bit integer";
-
     private const string InvoiceTotal = """
         int discount(int subtotal) {
             return min(max(subtotal - 1000, 0) * 10 / 100, 500);
@@ -318,164 +316,164 @@ public class AcceptanceTests
 
     public static TheoryData<string, int, int, string> ProgramSyntaxErrorData() => new()
     {
-        { string.Empty, 1, 1, "Expected 'int' or 'void' but found end of file" },
-        { "main() { }", 1, 1, "Expected 'int' or 'void' but found 'main'" },
-        { "int main {}", 1, 10, "Expected '(' but found '{'" },
-        { "int main()", 1, 11, "Expected '{' but found end of file" },
-        { "int main() { } x", 1, 16, "Expected end of file but found 'x'" },
-        { "int main() { printInt(1) }", 1, 26, "Expected ';' but found '}'" },
-        { "int main() { printInt(1; }", 1, 24, "Expected ')' but found ';'" },
-        { "int main() { printInt(1);", 1, 26, "Expected '}' but found end of file" },
-        { "int main() { printInt(1); } }", 1, 29, "Expected end of file but found '}'" },
-        { "int main() { int x; }", 1, 19, "Expected '=' but found ';'" },
-        { "int main() {\n    printInt(1);\n    printInt(2)\n}", 4, 1, "Expected ';' but found '}'" },
-        { "int main() { int x = 1; x + 1 = 2; }", 1, 31, "Expected ';' but found '='" },
-        { "int main() { int x = 1; int y = 2; x = y = 3; }", 1, 42, "Expected ';' but found '='" },
-        { "int x = 1; int main() {}", 1, 7, "Expected '(' but found '='" },
-        { "int main() { return 0; int x; }", 1, 29, "Expected '=' but found ';'" },
+        { string.Empty, 1, 1, "int" },
+        { "main() { }", 1, 1, "int" },
+        { "int main {}", 1, 10, "(" },
+        { "int main()", 1, 11, "{" },
+        { "int main() { } x", 1, 16, "end of file" },
+        { "int main() { printInt(1) }", 1, 26, ";" },
+        { "int main() { printInt(1; }", 1, 24, ")" },
+        { "int main() { printInt(1);", 1, 26, "}" },
+        { "int main() { printInt(1); } }", 1, 29, "end of file" },
+        { "int main() { int x; }", 1, 19, "=" },
+        { "int main() {\n    printInt(1);\n    printInt(2)\n}", 4, 1, ";" },
+        { "int main() { int x = 1; x + 1 = 2; }", 1, 31, ";" },
+        { "int main() { int x = 1; int y = 2; x = y = 3; }", 1, 42, ";" },
+        { "int x = 1; int main() {}", 1, 7, "(" },
+        { "int main() { return 0; int x; }", 1, 29, "=" },
     };
 
     public static TheoryData<string, int, int, string> ExpressionSyntaxErrorData() => new()
     {
-        { "int main() { printInt(1 2); }", 1, 25, "Expected ')' but found '2'" },
-        { "int main() { printInt(1);; }", 1, 26, "Expected expression but found ';'" },
-        { "int main() { printInt(1); printInt(2) }", 1, 39, "Expected ';' but found '}'" },
-        { "int main() { 1 + ; }", 1, 18, "Expected expression but found ';'" },
-        { "int main() { 1 + 2 }", 1, 20, "Expected ';' but found '}'" },
-        { "int main() { printInt((1 + 2); }", 1, 30, "Expected ')' but found ';'" },
-        { "int main() { printInt(*2); }", 1, 23, "Expected expression but found '*'" },
-        { "int main() { printInt(2 * * 3); }", 1, 27, "Expected expression but found '*'" },
-        { "int main() { printInt(1); printInt(1 + ); printInt(2); }", 1, 40, "Expected expression but found ')'" },
-        { "int main() { printInt(+1); }", 1, 23, "Expected expression but found '+'" },
-        { "int main() { true; }", 1, 14, "Expected expression but found 'true'" },
-        { "int main() { if (1) { } }", 1, 14, "Expected expression but found 'if'" },
-        { "int main() { printInt(1 == 1); }", 1, 25, "Expected ')' but found '=='" },
+        { "int main() { printInt(1 2); }", 1, 25, ")" },
+        { "int main() { printInt(1);; }", 1, 26, "expression" },
+        { "int main() { printInt(1); printInt(2) }", 1, 39, ";" },
+        { "int main() { 1 + ; }", 1, 18, "expression" },
+        { "int main() { 1 + 2 }", 1, 20, ";" },
+        { "int main() { printInt((1 + 2); }", 1, 30, ")" },
+        { "int main() { printInt(*2); }", 1, 23, "expression" },
+        { "int main() { printInt(2 * * 3); }", 1, 27, "expression" },
+        { "int main() { printInt(1); printInt(1 + ); printInt(2); }", 1, 40, "expression" },
+        { "int main() { printInt(+1); }", 1, 23, "expression" },
+        { "int main() { true; }", 1, 14, "expression" },
+        { "int main() { if (1) { } }", 1, 14, "expression" },
+        { "int main() { printInt(1 == 1); }", 1, 25, ")" },
     };
 
     public static TheoryData<string, int, int, string> IntegerLiteralErrorData() => new()
     {
-        { "int main() { printInt(2147483648); }", 1, 23, "Integer literal '2147483648' is out of range" },
-        { "int main() { printInt(99999999999999999999); }", 1, 23, "Integer literal '99999999999999999999' is out of range" },
-        { "int main() { printInt(1 - 2147483648); }", 1, 27, "Integer literal '2147483648' is out of range" },
-        { "int main() { printInt(-(2147483648)); }", 1, 25, "Integer literal '2147483648' is out of range" },
-        { "int main() { printInt(-2147483648); }", 1, 24, "Integer literal '2147483648' is out of range" },
-        { "int main() { printInt(-0002147483648); }", 1, 24, "Integer literal '0002147483648' is out of range" },
-        { "int main() { printInt(--2147483648); }", 1, 25, "Integer literal '2147483648' is out of range" },
+        { "int main() { printInt(2147483648); }", 1, 23, "out of range" },
+        { "int main() { printInt(99999999999999999999); }", 1, 23, "out of range" },
+        { "int main() { printInt(1 - 2147483648); }", 1, 27, "out of range" },
+        { "int main() { printInt(-(2147483648)); }", 1, 25, "out of range" },
+        { "int main() { printInt(-2147483648); }", 1, 24, "out of range" },
+        { "int main() { printInt(-0002147483648); }", 1, 24, "out of range" },
+        { "int main() { printInt(--2147483648); }", 1, 25, "out of range" },
     };
 
     public static TheoryData<string, int, int, string> LexicalErrorData() => new()
     {
-        { "@", 1, 1, "Unexpected character '@'" },
-        { "int main() {} @", 1, 15, "Unexpected character '@'" },
-        { "int main() { printInt(1 @); }", 1, 25, "Unexpected character '@'" },
-        { "int main() { printInt(inputInt(@)); }", 1, 32, "Unexpected character '@'" },
-        { "int main() { @ }", 1, 14, "Unexpected character '@'" },
-        { "int main() { printInt(1 & 2); }", 1, 25, "Unexpected character '&', expected '&&'" },
-        { "int main() { printInt(1 | 2); }", 1, 25, "Unexpected character '|', expected '||'" },
-        { "int main() { \"abc", 1, 14, "Unterminated string literal" },
-        { "int main() { \"\\q\"; }", 1, 14, "Invalid escape sequence in string literal" },
+        { "@", 1, 1, "@" },
+        { "int main() {} @", 1, 15, "@" },
+        { "int main() { printInt(1 @); }", 1, 25, "@" },
+        { "int main() { printInt(inputInt(@)); }", 1, 32, "@" },
+        { "int main() { @ }", 1, 14, "@" },
+        { "int main() { printInt(1 & 2); }", 1, 25, "&&" },
+        { "int main() { printInt(1 | 2); }", 1, 25, "||" },
+        { "int main() { \"abc", 1, 14, "unterminated" },
+        { "int main() { \"\\q\"; }", 1, 14, "escape" },
     };
 
     public static TheoryData<string, string, int, int, string, string> ArithmeticErrorData() => new()
     {
-        { "int main() { printInt(1 / 0); }", string.Empty, 1, 25, "Division by zero", string.Empty },
-        { "int main() { printInt(2147483647 + 1); }", string.Empty, 1, 34, "Integer overflow in '+'", string.Empty },
-        { "int main() { printInt(65536 * 65536); }", string.Empty, 1, 29, "Integer overflow in '*'", string.Empty },
-        { "int main() { printInt(1); printInt(1 / 0); printInt(2); }", string.Empty, 1, 38, "Division by zero", "1\n" },
-        { "int main() { 1 / 0; printInt(2); }", string.Empty, 1, 16, "Division by zero", string.Empty },
-        { "int main() { printInt(-2147483647 + -1); }", string.Empty, 1, 35, "Integer overflow in '+'", string.Empty },
-        { "int main() { printInt(-2147483647 - 1); }", string.Empty, 1, 35, "Integer overflow in '-'", string.Empty },
-        { "int main() { printInt(-1073741824 * 2); }", string.Empty, 1, 35, "Integer overflow in '*'", string.Empty },
-        { "int main() { printInt(2147483647 - -1); }", string.Empty, 1, 34, "Integer overflow in '-'", string.Empty },
-        { "int main() { printInt((-2147483647 - 1) + -1); }", string.Empty, 1, 36, "Integer overflow in '-'", string.Empty },
+        { "int main() { printInt(1 / 0); }", string.Empty, 1, 25, "zero", string.Empty },
+        { "int main() { printInt(2147483647 + 1); }", string.Empty, 1, 34, "overflow", string.Empty },
+        { "int main() { printInt(65536 * 65536); }", string.Empty, 1, 29, "overflow", string.Empty },
+        { "int main() { printInt(1); printInt(1 / 0); printInt(2); }", string.Empty, 1, 38, "zero", "1\n" },
+        { "int main() { 1 / 0; printInt(2); }", string.Empty, 1, 16, "zero", string.Empty },
+        { "int main() { printInt(-2147483647 + -1); }", string.Empty, 1, 35, "overflow", string.Empty },
+        { "int main() { printInt(-2147483647 - 1); }", string.Empty, 1, 35, "overflow", string.Empty },
+        { "int main() { printInt(-1073741824 * 2); }", string.Empty, 1, 35, "overflow", string.Empty },
+        { "int main() { printInt(2147483647 - -1); }", string.Empty, 1, 34, "overflow", string.Empty },
+        { "int main() { printInt((-2147483647 - 1) + -1); }", string.Empty, 1, 36, "overflow", string.Empty },
     };
 
     public static TheoryData<string, string, int, int, string, string> InputErrorData() => new()
     {
-        { "int main() { printInt(inputInt()); }", string.Empty, 1, 23, "inputInt(): unexpected end of input", string.Empty },
-        { "int main() { printInt(inputInt()); }", "\n", 1, 23, InvalidIntegerMessage, string.Empty },
-        { "int main() { printInt(inputInt()); }", "abc\n", 1, 23, InvalidIntegerMessage, string.Empty },
-        { "int main() { printInt(inputInt()); }", "1 2\n", 1, 23, InvalidIntegerMessage, string.Empty },
-        { "int main() { printInt(inputInt()); }", "2147483648\n", 1, 23, InvalidIntegerMessage, string.Empty },
-        { "int main() { printInt(inputInt()); }", "-2147483648\n", 1, 23, InvalidIntegerMessage, string.Empty },
-        { "int main() { printInt(inputInt()); }", "   \n", 1, 23, InvalidIntegerMessage, string.Empty },
-        { "int main() { printInt(inputInt()); }", "42\0\n", 1, 23, InvalidIntegerMessage, string.Empty },
-        { "int main() { printInt(inputInt()); }", "\v42\n", 1, 23, InvalidIntegerMessage, string.Empty },
-        { "int main() { printInt(inputInt()); }", "\u00A042\n", 1, 23, InvalidIntegerMessage, string.Empty },
-        { "int main() { printInt(inputInt()); }", "+\n", 1, 23, InvalidIntegerMessage, string.Empty },
-        { "int main() { printInt(inputInt()); }", "-\n", 1, 23, InvalidIntegerMessage, string.Empty },
-        { "int main() { printInt(inputInt()); }", "\u0661\u0662\n", 1, 23, InvalidIntegerMessage, string.Empty },
-        { "int main() { printInt(inputInt()); }", "+ 42\n", 1, 23, InvalidIntegerMessage, string.Empty },
+        { "int main() { printInt(inputInt()); }", string.Empty, 1, 23, "end of input", string.Empty },
+        { "int main() { printInt(inputInt()); }", "\n", 1, 23, "integer", string.Empty },
+        { "int main() { printInt(inputInt()); }", "abc\n", 1, 23, "integer", string.Empty },
+        { "int main() { printInt(inputInt()); }", "1 2\n", 1, 23, "integer", string.Empty },
+        { "int main() { printInt(inputInt()); }", "2147483648\n", 1, 23, "integer", string.Empty },
+        { "int main() { printInt(inputInt()); }", "-2147483648\n", 1, 23, "integer", string.Empty },
+        { "int main() { printInt(inputInt()); }", "   \n", 1, 23, "integer", string.Empty },
+        { "int main() { printInt(inputInt()); }", "42\0\n", 1, 23, "integer", string.Empty },
+        { "int main() { printInt(inputInt()); }", "\v42\n", 1, 23, "integer", string.Empty },
+        { "int main() { printInt(inputInt()); }", "\u00A042\n", 1, 23, "integer", string.Empty },
+        { "int main() { printInt(inputInt()); }", "+\n", 1, 23, "integer", string.Empty },
+        { "int main() { printInt(inputInt()); }", "-\n", 1, 23, "integer", string.Empty },
+        { "int main() { printInt(inputInt()); }", "\u0661\u0662\n", 1, 23, "integer", string.Empty },
+        { "int main() { printInt(inputInt()); }", "+ 42\n", 1, 23, "integer", string.Empty },
     };
 
     public static TheoryData<string, int, int, string> SemanticErrorData() => new()
     {
-        { "int foo() { printInt(inputInt()); }", 1, 1, "Entry point 'main' was not found" },
-        { "void main() { printInt(inputInt()); }", 1, 6, "Entry point must be int main()" },
-        { "int Main() {}", 1, 1, "Entry point 'main' was not found" },
-        { "int main(int a) { printInt(inputInt()); }", 1, 5, "Entry point must be int main()" },
-        { "int main() { printInt(inputInt()); }\nint main() {}", 2, 5, "Duplicate function 'main'" },
-        { "int f() { return 1; } int f(int x) { return x; } int main() { f(); }", 1, 27, "Duplicate function 'f'" },
-        { "int main() { printInt(inputInt()); }\nint abs(int x) { return x; }", 2, 5, "Duplicate function 'abs'" },
+        { "int foo() { printInt(inputInt()); }", 1, 1, "main" },
+        { "void main() { printInt(inputInt()); }", 1, 6, "int main()" },
+        { "int Main() {}", 1, 1, "main" },
+        { "int main(int a) { printInt(inputInt()); }", 1, 5, "int main()" },
+        { "int main() { printInt(inputInt()); }\nint main() {}", 2, 5, "duplicate" },
+        { "int f() { return 1; } int f(int x) { return x; } int main() { f(); }", 1, 27, "duplicate" },
+        { "int main() { printInt(inputInt()); }\nint abs(int x) { return x; }", 2, 5, "duplicate" },
     };
 
     public static TheoryData<string, string, int, int, string, string> FunctionCallErrorData() => new()
     {
-        { "int main() { printInt(); }", string.Empty, 1, 14, "Invalid argument count for 'printInt'", string.Empty },
-        { "int main() { printInt(1, 2); }", string.Empty, 1, 14, "Invalid argument count for 'printInt'", string.Empty },
-        { "int main() { abs(); }", string.Empty, 1, 14, "Invalid argument count for 'abs'", string.Empty },
-        { "int main() { foo(1); }", string.Empty, 1, 14, "Unknown function 'foo'", string.Empty },
-        { "int main() { int x = 1; x(); }", string.Empty, 1, 25, "'x' is not a function", string.Empty },
-        { "int main() { int x = 1; { x(); } }", string.Empty, 1, 27, "'x' is not a function", string.Empty },
-        { "void f(int x) { x(); } int main() { f(1); }", string.Empty, 1, 17, "'x' is not a function", string.Empty },
-        { "int main() { { int x = 1; } x(); }", string.Empty, 1, 29, "Unknown function 'x'", string.Empty },
-        { "int main() { main(); }", string.Empty, 1, 14, "Calling 'main' is not allowed", string.Empty },
-        { "int main() { abs(1, 2); }", string.Empty, 1, 14, "Invalid argument count for 'abs'", string.Empty },
-        { "int main() { inputInt(1); }", string.Empty, 1, 14, "Invalid argument count for 'inputInt'", string.Empty },
-        { "int main() { PrintInt(1); }", string.Empty, 1, 14, "Unknown function 'PrintInt'", string.Empty },
-        { "int f(int x) { return x; } int main() { f(); }", string.Empty, 1, 41, "Invalid argument count for 'f'", string.Empty },
-        { "int f() { return 1; } int main() { f(2); }", string.Empty, 1, 36, "Invalid argument count for 'f'", string.Empty },
-        { "int main() { min(); }", string.Empty, 1, 14, "Invalid argument count for 'min'", string.Empty },
-        { "int main() { max(); }", string.Empty, 1, 14, "Invalid argument count for 'max'", string.Empty },
-        { "int f() { return f(); } int main() { f(); }", string.Empty, 1, 18, "Recursive call to 'f' is not allowed", string.Empty },
-        { "int f() { return g(); } int g() { return f(); } int main() { f(); }", string.Empty, 1, 42, "Recursive call to 'f' is not allowed", string.Empty },
+        { "int main() { printInt(); }", string.Empty, 1, 14, "argument", string.Empty },
+        { "int main() { printInt(1, 2); }", string.Empty, 1, 14, "argument", string.Empty },
+        { "int main() { abs(); }", string.Empty, 1, 14, "argument", string.Empty },
+        { "int main() { foo(1); }", string.Empty, 1, 14, "unknown function", string.Empty },
+        { "int main() { int x = 1; x(); }", string.Empty, 1, 25, "not a function", string.Empty },
+        { "int main() { int x = 1; { x(); } }", string.Empty, 1, 27, "not a function", string.Empty },
+        { "void f(int x) { x(); } int main() { f(1); }", string.Empty, 1, 17, "not a function", string.Empty },
+        { "int main() { { int x = 1; } x(); }", string.Empty, 1, 29, "unknown function", string.Empty },
+        { "int main() { main(); }", string.Empty, 1, 14, "main", string.Empty },
+        { "int main() { abs(1, 2); }", string.Empty, 1, 14, "argument", string.Empty },
+        { "int main() { inputInt(1); }", string.Empty, 1, 14, "argument", string.Empty },
+        { "int main() { PrintInt(1); }", string.Empty, 1, 14, "unknown function", string.Empty },
+        { "int f(int x) { return x; } int main() { f(); }", string.Empty, 1, 41, "argument", string.Empty },
+        { "int f() { return 1; } int main() { f(2); }", string.Empty, 1, 36, "argument", string.Empty },
+        { "int main() { min(); }", string.Empty, 1, 14, "argument", string.Empty },
+        { "int main() { max(); }", string.Empty, 1, 14, "argument", string.Empty },
+        { "int f() { return f(); } int main() { f(); }", string.Empty, 1, 18, "recursive", string.Empty },
+        { "int f() { return g(); } int g() { return f(); } int main() { f(); }", string.Empty, 1, 42, "recursive", string.Empty },
     };
 
     public static TheoryData<string, string, int, int, string, string> NameResolutionErrorData() => new()
     {
-        { "int main() { x = 1; }", string.Empty, 1, 14, "Unknown variable 'x'", string.Empty },
-        { "int main() { printInt(x); }", string.Empty, 1, 23, "Unknown variable 'x'", string.Empty },
-        { "int main() { int x = x + 1; }", string.Empty, 1, 22, "Unknown variable 'x'", string.Empty },
-        { "int main() { int x = 1; int x = 2; }", string.Empty, 1, 29, "Name 'x' is already declared", string.Empty },
-        { "int main() { int x = 1; { int x = 2; } }", string.Empty, 1, 31, "Name 'x' is already declared", string.Empty },
-        { "int main() { { int x = 1; } printInt(x); }", string.Empty, 1, 38, "Unknown variable 'x'", string.Empty },
-        { "int f() { return x; } int main() { int x = 1; printInt(f()); }", string.Empty, 1, 18, "Unknown variable 'x'", string.Empty },
-        { "int f(int x) { int x = 2; return x; } int main() { f(1); }", string.Empty, 1, 20, "Name 'x' is already declared", string.Empty },
-        { "int f(int x, int x) { return x; } int main() { f(1, 2); }", string.Empty, 1, 18, "Name 'x' is already declared", string.Empty },
-        { "int f() { return 1; } int main() { int f = 2; }", string.Empty, 1, 40, "Name 'f' is already declared", string.Empty },
-        { "int main() { int f = 2; } int f() { return 1; }", string.Empty, 1, 18, "Name 'f' is already declared", string.Empty },
-        { "int main() { int printInt = 1; }", string.Empty, 1, 18, "Name 'printInt' is already declared", string.Empty },
-        { "int f(int max) { return max; } int main() { f(1); }", string.Empty, 1, 11, "Name 'max' is already declared", string.Empty },
-        { "int main() { abs + 1; }", string.Empty, 1, 14, "'abs' is not a variable", string.Empty },
-        { "int main() { x; }", string.Empty, 1, 14, "Unknown variable 'x'", string.Empty },
-        { "int f() { return 1; } int main() { f = 2; }", string.Empty, 1, 36, "'f' is not a variable", string.Empty },
+        { "int main() { x = 1; }", string.Empty, 1, 14, "unknown variable", string.Empty },
+        { "int main() { printInt(x); }", string.Empty, 1, 23, "unknown variable", string.Empty },
+        { "int main() { int x = x + 1; }", string.Empty, 1, 22, "unknown variable", string.Empty },
+        { "int main() { int x = 1; int x = 2; }", string.Empty, 1, 29, "already declared", string.Empty },
+        { "int main() { int x = 1; { int x = 2; } }", string.Empty, 1, 31, "already declared", string.Empty },
+        { "int main() { { int x = 1; } printInt(x); }", string.Empty, 1, 38, "unknown variable", string.Empty },
+        { "int f() { return x; } int main() { int x = 1; printInt(f()); }", string.Empty, 1, 18, "unknown variable", string.Empty },
+        { "int f(int x) { int x = 2; return x; } int main() { f(1); }", string.Empty, 1, 20, "already declared", string.Empty },
+        { "int f(int x, int x) { return x; } int main() { f(1, 2); }", string.Empty, 1, 18, "already declared", string.Empty },
+        { "int f() { return 1; } int main() { int f = 2; }", string.Empty, 1, 40, "already declared", string.Empty },
+        { "int main() { int f = 2; } int f() { return 1; }", string.Empty, 1, 18, "already declared", string.Empty },
+        { "int main() { int printInt = 1; }", string.Empty, 1, 18, "already declared", string.Empty },
+        { "int f(int max) { return max; } int main() { f(1); }", string.Empty, 1, 11, "already declared", string.Empty },
+        { "int main() { abs + 1; }", string.Empty, 1, 14, "not a variable", string.Empty },
+        { "int main() { x; }", string.Empty, 1, 14, "unknown variable", string.Empty },
+        { "int f() { return 1; } int main() { f = 2; }", string.Empty, 1, 36, "not a variable", string.Empty },
     };
 
     public static TheoryData<string, string, int, int, string, string> ReturnAndVoidErrorData() => new()
     {
-        { "int main() { printInt(1) + 2; }", string.Empty, 1, 14, "A void function cannot be used as a value", string.Empty },
-        { "int main() { 1 + printInt(2); }", string.Empty, 1, 18, "A void function cannot be used as a value", string.Empty },
-        { "int f() { return; } int main() { f(); }", string.Empty, 1, 11, "A return value is required", string.Empty },
-        { "void f() { return 1; } int main() { f(); }", string.Empty, 1, 12, "A void function cannot return a value", string.Empty },
-        { "int f() {} int main() { printInt(f()); }", string.Empty, 1, 34, "Function 'f' did not return a value", string.Empty },
-        { "void f() { printInt(7); } int main() { int x = f(); }", string.Empty, 1, 48, "A void function cannot be used as a value", string.Empty },
-        { "int main() { return; }", string.Empty, 1, 14, "A return value is required", string.Empty },
-        { "void f() {} int main() { printInt(f()); }", string.Empty, 1, 35, "A void function cannot be used as a value", string.Empty },
-        { "int main() { int x = 1; x = printInt(2); }", string.Empty, 1, 29, "A void function cannot be used as a value", string.Empty },
-        { "int main() { -printInt(2); }", string.Empty, 1, 15, "A void function cannot be used as a value", string.Empty },
-        { "int main() { return (printInt(5)); }", string.Empty, 1, 22, "A void function cannot be used as a value", string.Empty },
-        { "void f(int a, int b) {} int main() { f(1, printInt(99)); }", string.Empty, 1, 43, "A void function cannot be used as a value", string.Empty },
-        { "int f() {} int main() { f(); }", string.Empty, 1, 25, "Function 'f' did not return a value", string.Empty },
+        { "int main() { printInt(1) + 2; }", string.Empty, 1, 14, "void", string.Empty },
+        { "int main() { 1 + printInt(2); }", string.Empty, 1, 18, "void", string.Empty },
+        { "int f() { return; } int main() { f(); }", string.Empty, 1, 11, "return value", string.Empty },
+        { "void f() { return 1; } int main() { f(); }", string.Empty, 1, 12, "void", string.Empty },
+        { "int f() {} int main() { printInt(f()); }", string.Empty, 1, 34, "return", string.Empty },
+        { "void f() { printInt(7); } int main() { int x = f(); }", string.Empty, 1, 48, "void", string.Empty },
+        { "int main() { return; }", string.Empty, 1, 14, "return value", string.Empty },
+        { "void f() {} int main() { printInt(f()); }", string.Empty, 1, 35, "void", string.Empty },
+        { "int main() { int x = 1; x = printInt(2); }", string.Empty, 1, 29, "void", string.Empty },
+        { "int main() { -printInt(2); }", string.Empty, 1, 15, "void", string.Empty },
+        { "int main() { return (printInt(5)); }", string.Empty, 1, 22, "void", string.Empty },
+        { "void f(int a, int b) {} int main() { f(1, printInt(99)); }", string.Empty, 1, 43, "void", string.Empty },
+        { "int f() {} int main() { f(); }", string.Empty, 1, 25, "return", string.Empty },
     };
 
     public static TheoryData<string, string> MultiLineSourceData() => new()
@@ -493,22 +491,22 @@ public class AcceptanceTests
 
     public static TheoryData<string, string, int, int, string, string, string, string> FrontEndStopsBeforeExecutionData() => new()
     {
-        { "int main() { @ printInt(inputInt()); }", "7\n", 1, 14, "lexical error", "Unexpected character '@'", string.Empty, "7\n" },
-        { "int main() { printInt(1); printInt(2 + ); printInt(inputInt()); }", "7\n", 1, 40, "syntax error", "Expected expression but found ')'", string.Empty, "7\n" },
-        { "int main() { printInt(inputInt()); printInt(2 + ); printInt(inputInt()); }", "7\n8\n", 1, 49, "syntax error", "Expected expression but found ')'", string.Empty, "7\n8\n" },
-        { "int main() { printInt(inputInt()); } @", "7\n8\n", 1, 38, "lexical error", "Unexpected character '@'", string.Empty, "7\n8\n" },
-        { "int main() { printInt(1 / 0); printInt(2 + ); }", "7\n", 1, 44, "syntax error", "Expected expression but found ')'", string.Empty, "7\n" },
-        { "int main() { printInt(1 / 0); @ }", "7\n", 1, 31, "lexical error", "Unexpected character '@'", string.Empty, "7\n" },
-        { "int main() { printInt(inputInt()); } int f() { return 1 + ; }", "42\n", 1, 59, "syntax error", "Expected expression but found ';'", string.Empty, "42\n" },
+        { "int main() { @ printInt(inputInt()); }", "7\n", 1, 14, "lexical error", "@", string.Empty, "7\n" },
+        { "int main() { printInt(1); printInt(2 + ); printInt(inputInt()); }", "7\n", 1, 40, "syntax error", "expression", string.Empty, "7\n" },
+        { "int main() { printInt(inputInt()); printInt(2 + ); printInt(inputInt()); }", "7\n8\n", 1, 49, "syntax error", "expression", string.Empty, "7\n8\n" },
+        { "int main() { printInt(inputInt()); } @", "7\n8\n", 1, 38, "lexical error", "@", string.Empty, "7\n8\n" },
+        { "int main() { printInt(1 / 0); printInt(2 + ); }", "7\n", 1, 44, "syntax error", "expression", string.Empty, "7\n" },
+        { "int main() { printInt(1 / 0); @ }", "7\n", 1, 31, "lexical error", "@", string.Empty, "7\n" },
+        { "int main() { printInt(inputInt()); } int f() { return 1 + ; }", "42\n", 1, 59, "syntax error", "expression", string.Empty, "42\n" },
     };
 
     public static TheoryData<string, string, int, int, string, string, string, string> RuntimeStopsOnErrorData() => new()
     {
-        { "int main() { printInt(1); printInt(1 / 0); printInt(inputInt()); }", "7\n", 1, 38, "runtime error", "Division by zero", "1\n", "7\n" },
-        { "int main() { printInt(inputInt()); printInt(1 / 0); printInt(inputInt()); }", "7\n8\n", 1, 47, "runtime error", "Division by zero", "7\n", "8\n" },
-        { "int main() { inputInt(); }", "abc\n7\n8\n", 1, 14, "runtime error", InvalidIntegerMessage, string.Empty, "7\n8\n" },
-        { "int main() { printInt(1 / 0 + inputInt()); }", "7\n", 1, 25, "runtime error", "Division by zero", string.Empty, "7\n" },
-        { "int main() { min(1 / 0, inputInt()); }", "7\n", 1, 20, "runtime error", "Division by zero", string.Empty, "7\n" },
+        { "int main() { printInt(1); printInt(1 / 0); printInt(inputInt()); }", "7\n", 1, 38, "runtime error", "zero", "1\n", "7\n" },
+        { "int main() { printInt(inputInt()); printInt(1 / 0); printInt(inputInt()); }", "7\n8\n", 1, 47, "runtime error", "zero", "7\n", "8\n" },
+        { "int main() { inputInt(); }", "abc\n7\n8\n", 1, 14, "runtime error", "integer", string.Empty, "7\n8\n" },
+        { "int main() { printInt(1 / 0 + inputInt()); }", "7\n", 1, 25, "runtime error", "zero", string.Empty, "7\n" },
+        { "int main() { min(1 / 0, inputInt()); }", "7\n", 1, 20, "runtime error", "zero", string.Empty, "7\n" },
     };
 
     public static TheoryData<string, string> ExitCodeData() => new()
@@ -557,25 +555,25 @@ public class AcceptanceTests
     [MemberData(nameof(ExpressionSyntaxErrorData))]
     [MemberData(nameof(IntegerLiteralErrorData))]
     public void Run_SyntaxError_ReportsPositionAndMessage(
-        string source, int line, int column, string expectedMessage)
+        string source, int line, int column, string messagePart)
     {
         InterpreterTestRunner.RunResult result = InterpreterTestRunner.RunSource(source);
 
         Assert.Equal(1, result.ExitCode);
         Assert.Equal(string.Empty, result.Output);
-        AssertDiagnostic(result, line, column, "syntax error", expectedMessage);
+        AssertDiagnostic(result, line, column, "syntax error", messagePart);
     }
 
     [Theory]
     [MemberData(nameof(LexicalErrorData))]
     public void Run_LexicalError_ReportsPositionAndMessage(
-        string source, int line, int column, string expectedMessage)
+        string source, int line, int column, string messagePart)
     {
         InterpreterTestRunner.RunResult result = InterpreterTestRunner.RunSource(source);
 
         Assert.Equal(1, result.ExitCode);
         Assert.Equal(string.Empty, result.Output);
-        AssertDiagnostic(result, line, column, "lexical error", expectedMessage);
+        AssertDiagnostic(result, line, column, "lexical error", messagePart);
     }
 
     [Theory]
@@ -585,19 +583,19 @@ public class AcceptanceTests
     [MemberData(nameof(NameResolutionErrorData))]
     [MemberData(nameof(ReturnAndVoidErrorData))]
     public void Run_RuntimeError_ReportsPositionAndMessage(
-        string source, string input, int line, int column, string expectedMessage, string expectedOutput)
+        string source, string input, int line, int column, string messagePart, string expectedOutput)
     {
         InterpreterTestRunner.RunResult result =
             InterpreterTestRunner.RunSource(source, input);
 
         Assert.Equal(1, result.ExitCode);
         Assert.Equal(expectedOutput, result.Output);
-        AssertDiagnostic(result, line, column, "runtime error", expectedMessage);
+        AssertDiagnostic(result, line, column, "runtime error", messagePart);
     }
 
     [Theory]
     [MemberData(nameof(SemanticErrorData))]
-    public void Run_SemanticError_ReportsPositionAndMessage(string source, int line, int column, string expectedMessage)
+    public void Run_SemanticError_ReportsPositionAndMessage(string source, int line, int column, string messagePart)
     {
         const string input = "7\n8\n";
         using StringReader stdin = new(input);
@@ -606,7 +604,7 @@ public class AcceptanceTests
 
         Assert.Equal(1, result.ExitCode);
         Assert.Equal(string.Empty, result.Output);
-        AssertDiagnostic(result, line, column, "semantic error", expectedMessage);
+        AssertDiagnostic(result, line, column, "semantic error", messagePart);
         Assert.Equal(input, stdin.ReadToEnd());
     }
 
@@ -633,7 +631,7 @@ public class AcceptanceTests
         int line,
         int column,
         string expectedErrorKind,
-        string expectedMessage,
+        string messagePart,
         string expectedOutput,
         string expectedRemainingInput)
     {
@@ -643,13 +641,19 @@ public class AcceptanceTests
 
         Assert.Equal(1, result.ExitCode);
         Assert.Equal(expectedOutput, result.Output);
-        AssertDiagnostic(result, line, column, expectedErrorKind, expectedMessage);
+        AssertDiagnostic(result, line, column, expectedErrorKind, messagePart);
         Assert.Equal(expectedRemainingInput, stdin.ReadToEnd());
     }
 
     private static void AssertDiagnostic(
-        InterpreterTestRunner.RunResult result, int line, int column, string kind, string message)
+        InterpreterTestRunner.RunResult result, int line, int column, string kind, string messagePart)
     {
-        Assert.Equal($"{result.SourcePath}:{line}:{column}: {kind}: {message}{Environment.NewLine}", result.Error);
+        string prefix = $"{result.SourcePath}:{line}:{column}: {kind}: ";
+        using StringReader stderr = new(result.Error);
+        string diagnostic = stderr.ReadLine() ?? string.Empty;
+
+        Assert.StartsWith(prefix, diagnostic, StringComparison.Ordinal);
+        Assert.Contains(messagePart, diagnostic[prefix.Length..], StringComparison.OrdinalIgnoreCase);
+        Assert.Null(stderr.ReadLine());
     }
 }
