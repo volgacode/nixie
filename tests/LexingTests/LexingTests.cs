@@ -326,7 +326,7 @@ public class LexingTests
 
     [Theory]
     [MemberData(nameof(TokenSequenceData))]
-    public void TokenizeAll_ValidSource_ReturnsExpectedTypes(string source, TokenType[] expectedTypes)
+    public void TokenizeAll_LexicallyValidSource_ReturnsExpectedTypes(string source, TokenType[] expectedTypes)
     {
         Lexer lexer = new(source);
         List<Token> tokens = lexer.TokenizeAll();
@@ -362,6 +362,7 @@ public class LexingTests
     {
         Token eof = new Lexer(source).TokenizeAll()[^1];
 
+        Assert.Equal(TokenType.Eof, eof.Type);
         Assert.Equal(string.Empty, eof.Lexeme);
         Assert.Equal(line, eof.Position.Line);
         Assert.Equal(column, eof.Position.Column);

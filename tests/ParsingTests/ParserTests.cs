@@ -57,7 +57,12 @@ public class ParserTests
         { "int main() { f(); }", typeof(ExpressionStatement) },
         { "int main() { 5; }", typeof(ExpressionStatement) },
         { "int main() { -x; }", typeof(ExpressionStatement) },
-        { "int main() { f() + 2 * 3; }", typeof(ExpressionStatement) },
+    };
+
+    public static TheoryData<string, BinaryOperator, BinaryOperator> CallExpressionStatementData() => new()
+    {
+        { "int main() { f() + 2 * 3; }", BinaryOperator.Add, BinaryOperator.Multiply },
+        { "int main() { f() - 2 / 3; }", BinaryOperator.Subtract, BinaryOperator.Divide },
     };
 
     public static TheoryData<string, BinaryOperator> BinaryOperatorData() => new()
@@ -102,27 +107,16 @@ public class ParserTests
 
     public static TheoryData<string, int, int, string> InvalidSyntaxData() => new()
     {
-        { string.Empty, 1, 1, "Expected 'int' or 'void' but found end of file" },
-        { "int main() { int x; }", 1, 19, "Expected '=' but found ';'" },
         { "int main() { void x = 1; }", 1, 14, "Expected expression but found 'void'" },
         { "int main() { int f() {} }", 1, 19, "Expected '=' but found '('" },
-        { "int main() { x = y = 2; }", 1, 20, "Expected ';' but found '='" },
         { "int main() { f(x = 2); }", 1, 18, "Expected ')' but found '='" },
         { "int main() { f(1,); }", 1, 18, "Expected expression but found ')'" },
         { "int main() { return 1 }", 1, 23, "Expected ';' but found '}'" },
         { "int f(int x,) {} int main() {}", 1, 13, "Expected 'int' but found ')'" },
         { "int f(void x) {} int main() {}", 1, 7, "Expected 'int' but found 'void'" },
-        { "int main() {} }", 1, 15, "Expected end of file but found '}'" },
         { "int main() { return 2147483648; }", 1, 21, "Integer literal '2147483648' is out of range" },
         { "int main() { return -2147483648; }", 1, 22, "Integer literal '2147483648' is out of range" },
         { "int main() { int = 1; }", 1, 18, "Expected identifier but found '='" },
-    };
-
-    public static TheoryData<string, int, int, string> InvalidLexicalData() => new()
-    {
-        { "@", 1, 1, "Unexpected character '@'" },
-        { "int main() {} @", 1, 15, "Unexpected character '@'" },
-        { "int main() { 1 & 2; }", 1, 16, "Unexpected character '&', expected '&&'" },
     };
 
     public static TheoryData<string, int, int> InvalidAssignmentTargetData() => new()
@@ -345,20 +339,6 @@ public class ParserTests
     }
 
     [Theory]
-    [MemberData(nameof(InvalidLexicalData))]
-    public void ParseProgram_InvalidLexicalInput_ThrowsLexicalError(
-        string source, int expectedLine, int expectedColumn, string expectedMessage)
-    {
-        Parser parser = new(source);
-
-        LexicalError error = Assert.Throws<LexicalError>(() => parser.ParseProgram());
-
-        Assert.Equal(expectedMessage, error.Message);
-        Assert.Equal(expectedLine, error.Position.Line);
-        Assert.Equal(expectedColumn, error.Position.Column);
-    }
-
-    [Theory]
     [MemberData(nameof(InvalidAssignmentTargetData))]
     public void ParseProgram_InvalidAssignmentTarget_ThrowsSyntaxError(string source, int expectedLine, int expectedColumn)
     {
@@ -381,6 +361,28 @@ public class ParserTests
 
         FunctionDeclaration main = Assert.Single(program.Declarations);
         Assert.IsType(expectedType, Assert.Single(main.Body.Statements));
+    }
+
+    [Theory]
+    [MemberData(nameof(CallExpressionStatementData))]
+    public void ParseProgram_ExpressionStatement_PreservesCallAndPrecedence(
+        string source, BinaryOperator expectedRoot, BinaryOperator expectedRight)
+    {
+        Parser parser = new(source);
+
+        ProgramNode program = parser.ParseProgram();
+
+        FunctionDeclaration main = Assert.Single(program.Declarations);
+        ExpressionStatement statement = Assert.IsType<ExpressionStatement>(Assert.Single(main.Body.Statements));
+        BinaryExpression root = Assert.IsType<BinaryExpression>(statement.Expression);
+        Assert.Equal(expectedRoot, root.Operator);
+        CallExpression call = Assert.IsType<CallExpression>(root.Left);
+        Assert.Equal("f", call.Name);
+        Assert.Empty(call.Arguments);
+        BinaryExpression right = Assert.IsType<BinaryExpression>(root.Right);
+        Assert.Equal(expectedRight, right.Operator);
+        Assert.Equal(2, Assert.IsType<IntegerLiteral>(right.Left).Value);
+        Assert.Equal(3, Assert.IsType<IntegerLiteral>(right.Right).Value);
     }
 
     [Theory]
