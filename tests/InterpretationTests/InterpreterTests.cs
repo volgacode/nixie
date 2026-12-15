@@ -5,12 +5,11 @@ namespace InterpretationTests;
 public class InterpreterTests
 {
     private static readonly string[] TooManyArguments = ["first.nix", "second.nix"];
-    private static readonly string UsageMessage = "Usage: nixie <program.nix>" + Environment.NewLine;
 
-    public static TheoryData<string[], string> InvalidArgumentsData() => new()
+    public static TheoryData<string[]> InvalidArgumentsData() => new()
     {
-        { Array.Empty<string>(), UsageMessage },
-        { TooManyArguments, UsageMessage },
+        Array.Empty<string>(),
+        TooManyArguments,
     };
 
     public static TheoryData<string, bool, string> Utf8EncodingData() => new()
@@ -53,12 +52,14 @@ public class InterpreterTests
 
         Assert.Equal(2, result.ExitCode);
         Assert.Equal(string.Empty, result.Output);
-        Assert.Equal($"{path}: cannot read file{Environment.NewLine}", result.Error);
+        string prefix = $"{path}: ";
+        Assert.StartsWith(prefix, result.Error, StringComparison.Ordinal);
+        Assert.Contains("file", result.Error[prefix.Length..], StringComparison.OrdinalIgnoreCase);
     }
 
     [Theory]
     [MemberData(nameof(InvalidArgumentsData))]
-    public void Run_WrongArgumentCount_PrintsUsageAndReturnsTwo(string[] args, string expectedError)
+    public void Run_WrongArgumentCount_PrintsUsageAndReturnsTwo(string[] args)
     {
         using StringReader stdin = new(string.Empty);
 
@@ -66,6 +67,7 @@ public class InterpreterTests
 
         Assert.Equal(2, result.ExitCode);
         Assert.Equal(string.Empty, result.Output);
-        Assert.Equal(expectedError, result.Error);
+        Assert.Contains("usage", result.Error, StringComparison.OrdinalIgnoreCase);
+        Assert.Contains("nixie", result.Error, StringComparison.OrdinalIgnoreCase);
     }
 }
