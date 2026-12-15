@@ -362,6 +362,7 @@ public class LexingTests
     {
         Token eof = new Lexer(source).TokenizeAll()[^1];
 
+        Assert.Equal(TokenType.Eof, eof.Type);
         Assert.Equal(string.Empty, eof.Lexeme);
         Assert.Equal(line, eof.Position.Line);
         Assert.Equal(column, eof.Position.Column);

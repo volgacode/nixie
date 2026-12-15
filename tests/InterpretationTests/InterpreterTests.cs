@@ -27,7 +27,7 @@ public class InterpreterTests
 
     [Theory]
     [MemberData(nameof(Utf8EncodingData))]
-    public void Run_Utf8Source_IsAccepted(string source, bool withBom, string expectedOutput)
+    public void Run_Utf8SourceWithOrWithoutBom_IsAccepted(string source, bool withBom, string expectedOutput)
     {
         InterpreterTestRunner.RunResult result = InterpreterTestRunner.RunSource(source, withBom: withBom);
 

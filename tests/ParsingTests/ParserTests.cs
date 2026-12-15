@@ -57,7 +57,12 @@ public class ParserTests
         { "int main() { f(); }", typeof(ExpressionStatement) },
         { "int main() { 5; }", typeof(ExpressionStatement) },
         { "int main() { -x; }", typeof(ExpressionStatement) },
-        { "int main() { f() + 2 * 3; }", typeof(ExpressionStatement) },
+    };
+
+    public static TheoryData<string, BinaryOperator, BinaryOperator> CallExpressionStatementData() => new()
+    {
+        { "int main() { f() + 2 * 3; }", BinaryOperator.Add, BinaryOperator.Multiply },
+        { "int main() { f() - 2 / 3; }", BinaryOperator.Subtract, BinaryOperator.Divide },
     };
 
     public static TheoryData<string, BinaryOperator> BinaryOperatorData() => new()
@@ -356,6 +361,28 @@ public class ParserTests
 
         FunctionDeclaration main = Assert.Single(program.Declarations);
         Assert.IsType(expectedType, Assert.Single(main.Body.Statements));
+    }
+
+    [Theory]
+    [MemberData(nameof(CallExpressionStatementData))]
+    public void ParseProgram_ExpressionStatement_PreservesCallAndPrecedence(
+        string source, BinaryOperator expectedRoot, BinaryOperator expectedRight)
+    {
+        Parser parser = new(source);
+
+        ProgramNode program = parser.ParseProgram();
+
+        FunctionDeclaration main = Assert.Single(program.Declarations);
+        ExpressionStatement statement = Assert.IsType<ExpressionStatement>(Assert.Single(main.Body.Statements));
+        BinaryExpression root = Assert.IsType<BinaryExpression>(statement.Expression);
+        Assert.Equal(expectedRoot, root.Operator);
+        CallExpression call = Assert.IsType<CallExpression>(root.Left);
+        Assert.Equal("f", call.Name);
+        Assert.Empty(call.Arguments);
+        BinaryExpression right = Assert.IsType<BinaryExpression>(root.Right);
+        Assert.Equal(expectedRight, right.Operator);
+        Assert.Equal(2, Assert.IsType<IntegerLiteral>(right.Left).Value);
+        Assert.Equal(3, Assert.IsType<IntegerLiteral>(right.Right).Value);
     }
 
     [Theory]

@@ -272,8 +272,18 @@ public sealed class AstEvaluator : IAstVisitor
 
     private Scope ResolveVariable(string name, SourcePosition position)
     {
-        return CurrentFrame.Scope.Find(name)
-            ?? throw new RuntimeError($"Unknown variable '{name}'", position);
+        Scope? scope = CurrentFrame.Scope.Find(name);
+        if (scope is not null)
+        {
+            return scope;
+        }
+
+        if (_functions.ContainsKey(name) || _builtins.ContainsKey(name))
+        {
+            throw new RuntimeError($"'{name}' is not a variable", position);
+        }
+
+        throw new RuntimeError($"Unknown variable '{name}'", position);
     }
 
     private int EvaluateValue(Expression expression)
