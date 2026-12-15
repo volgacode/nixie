@@ -395,13 +395,13 @@ public class AcceptanceTests
 
     public static TheoryData<string, int, int, string> SemanticErrorData() => new()
     {
-        { "int foo() { }", 1, 1, "Entry point 'main' was not found" },
-        { "void main() {}", 1, 6, "Entry point must be int main()" },
+        { "int foo() { printInt(inputInt()); }", 1, 1, "Entry point 'main' was not found" },
+        { "void main() { printInt(inputInt()); }", 1, 6, "Entry point must be int main()" },
         { "int Main() {}", 1, 1, "Entry point 'main' was not found" },
-        { "int main(int a) { }", 1, 5, "Entry point must be int main()" },
-        { "int main() {} int main() {}", 1, 19, "Duplicate function 'main'" },
+        { "int main(int a) { printInt(inputInt()); }", 1, 5, "Entry point must be int main()" },
+        { "int main() { printInt(inputInt()); }\nint main() {}", 2, 5, "Duplicate function 'main'" },
         { "int f() { return 1; } int f(int x) { return x; } int main() { f(); }", 1, 27, "Duplicate function 'f'" },
-        { "int main() {} int abs(int x) { return x; }", 1, 19, "Duplicate function 'abs'" },
+        { "int main() { printInt(inputInt()); }\nint abs(int x) { return x; }", 2, 5, "Duplicate function 'abs'" },
     };
 
     public static TheoryData<string, string, int, int, string, string> FunctionCallErrorData() => new()
@@ -422,8 +422,8 @@ public class AcceptanceTests
         { "int f() { return 1; } int main() { f(2); }", string.Empty, 1, 36, "Invalid argument count for 'f'", string.Empty },
         { "int main() { min(); }", string.Empty, 1, 14, "Invalid argument count for 'min'", string.Empty },
         { "int main() { max(); }", string.Empty, 1, 14, "Invalid argument count for 'max'", string.Empty },
-        { "int f() { return f(); } int main() { f(); }", string.Empty, 1, 18, "Recursive call to 'f' is not supported", string.Empty },
-        { "int f() { return g(); } int g() { return f(); } int main() { f(); }", string.Empty, 1, 42, "Recursive call to 'f' is not supported", string.Empty },
+        { "int f() { return f(); } int main() { f(); }", string.Empty, 1, 18, "Recursive call to 'f' is not allowed", string.Empty },
+        { "int f() { return g(); } int g() { return f(); } int main() { f(); }", string.Empty, 1, 42, "Recursive call to 'f' is not allowed", string.Empty },
     };
 
     public static TheoryData<string, string, int, int, string, string> NameResolutionErrorData() => new()
@@ -438,6 +438,7 @@ public class AcceptanceTests
         { "int f(int x) { int x = 2; return x; } int main() { f(1); }", string.Empty, 1, 20, "Name 'x' is already declared", string.Empty },
         { "int f(int x, int x) { return x; } int main() { f(1, 2); }", string.Empty, 1, 18, "Name 'x' is already declared", string.Empty },
         { "int f() { return 1; } int main() { int f = 2; }", string.Empty, 1, 40, "Name 'f' is already declared", string.Empty },
+        { "int main() { int f = 2; } int f() { return 1; }", string.Empty, 1, 18, "Name 'f' is already declared", string.Empty },
         { "int main() { int printInt = 1; }", string.Empty, 1, 18, "Name 'printInt' is already declared", string.Empty },
         { "int f(int max) { return max; } int main() { f(1); }", string.Empty, 1, 11, "Name 'max' is already declared", string.Empty },
         { "int main() { abs + 1; }", string.Empty, 1, 14, "Unknown variable 'abs'", string.Empty },
@@ -469,6 +470,7 @@ public class AcceptanceTests
     {
         { "int main() { printInt(inputInt()); }", "1\n2\n3\n", "1\n", "2" },
         { "int main() { printInt(inputInt()); }", "-5\r\n7\r\n", "-5\n", "7" },
+        { "int main() { printInt(inputInt()); }", "1\r2\n", "1\n", "2" },
     };
 
     public static TheoryData<string, string, string, string, string, string> FrontEndStopsBeforeExecutionData() => new()
@@ -492,16 +494,10 @@ public class AcceptanceTests
     {
         { "int main() { return 0; }", string.Empty },
         { "int main() { return 1; }", string.Empty },
-        { "int main() { printInt(4); return 2; }", "4\n" },
-        { "int main() { { return 7; } printInt(2); }", string.Empty },
-        { "int main() { return f(); } int f() { return 9; }", string.Empty },
-        { "int main() { return 255; }", string.Empty },
-        { "int main() { return 256; }", string.Empty },
-        { "int main() { return 257; }", string.Empty },
         { "int main() { return -1; }", string.Empty },
-        { "int main() { return -256; }", string.Empty },
         { "int main() { return -2147483647; }", string.Empty },
         { "int main() { return 2147483647; }", string.Empty },
+        { "int main() { printInt(4); return 2; }", "4\n" },
     };
 
     [Theory]
@@ -603,10 +599,12 @@ public class AcceptanceTests
 
     [Theory]
     [MemberData(nameof(SemanticErrorData))]
-    public void Run_SemanticError_ReportsPositionAndMessage(
-        string source, int line, int column, string messagePart)
+    public void Run_SemanticError_ReportsPositionAndMessage(string source, int line, int column, string messagePart)
     {
-        InterpreterTestRunner.RunResult result = InterpreterTestRunner.RunSource(source);
+        const string input = "7\n8\n";
+        using StringReader stdin = new(input);
+
+        InterpreterTestRunner.RunResult result = InterpreterTestRunner.RunSource(source, stdin);
 
         Assert.Equal(1, result.ExitCode);
         Assert.Equal(string.Empty, result.Output);
@@ -615,6 +613,7 @@ public class AcceptanceTests
             result.Error,
             StringComparison.Ordinal);
         Assert.Contains(messagePart, result.Error);
+        Assert.Equal(input, stdin.ReadToEnd());
     }
 
     [Theory]

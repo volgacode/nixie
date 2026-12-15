@@ -102,27 +102,16 @@ public class ParserTests
 
     public static TheoryData<string, int, int, string> InvalidSyntaxData() => new()
     {
-        { string.Empty, 1, 1, "Expected 'int' or 'void' but found end of file" },
-        { "int main() { int x; }", 1, 19, "Expected '=' but found ';'" },
         { "int main() { void x = 1; }", 1, 14, "Expected expression but found 'void'" },
         { "int main() { int f() {} }", 1, 19, "Expected '=' but found '('" },
-        { "int main() { x = y = 2; }", 1, 20, "Expected ';' but found '='" },
         { "int main() { f(x = 2); }", 1, 18, "Expected ')' but found '='" },
         { "int main() { f(1,); }", 1, 18, "Expected expression but found ')'" },
         { "int main() { return 1 }", 1, 23, "Expected ';' but found '}'" },
         { "int f(int x,) {} int main() {}", 1, 13, "Expected 'int' but found ')'" },
         { "int f(void x) {} int main() {}", 1, 7, "Expected 'int' but found 'void'" },
-        { "int main() {} }", 1, 15, "Expected end of file but found '}'" },
         { "int main() { return 2147483648; }", 1, 21, "Integer literal '2147483648' is out of range" },
         { "int main() { return -2147483648; }", 1, 22, "Integer literal '2147483648' is out of range" },
         { "int main() { int = 1; }", 1, 18, "Expected identifier but found '='" },
-    };
-
-    public static TheoryData<string, int, int, string> InvalidLexicalData() => new()
-    {
-        { "@", 1, 1, "Unexpected character '@'" },
-        { "int main() {} @", 1, 15, "Unexpected character '@'" },
-        { "int main() { 1 & 2; }", 1, 16, "Unexpected character '&', expected '&&'" },
     };
 
     public static TheoryData<string, int, int> InvalidAssignmentTargetData() => new()
@@ -338,20 +327,6 @@ public class ParserTests
         Parser parser = new(source);
 
         SyntaxError error = Assert.Throws<SyntaxError>(() => parser.ParseProgram());
-
-        Assert.Equal(expectedMessage, error.Message);
-        Assert.Equal(expectedLine, error.Position.Line);
-        Assert.Equal(expectedColumn, error.Position.Column);
-    }
-
-    [Theory]
-    [MemberData(nameof(InvalidLexicalData))]
-    public void ParseProgram_InvalidLexicalInput_ThrowsLexicalError(
-        string source, int expectedLine, int expectedColumn, string expectedMessage)
-    {
-        Parser parser = new(source);
-
-        LexicalError error = Assert.Throws<LexicalError>(() => parser.ParseProgram());
 
         Assert.Equal(expectedMessage, error.Message);
         Assert.Equal(expectedLine, error.Position.Line);

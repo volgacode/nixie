@@ -326,7 +326,7 @@ public class LexingTests
 
     [Theory]
     [MemberData(nameof(TokenSequenceData))]
-    public void TokenizeAll_ValidSource_ReturnsExpectedTypes(string source, TokenType[] expectedTypes)
+    public void TokenizeAll_LexicallyValidSource_ReturnsExpectedTypes(string source, TokenType[] expectedTypes)
     {
         Lexer lexer = new(source);
         List<Token> tokens = lexer.TokenizeAll();

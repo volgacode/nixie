@@ -342,7 +342,7 @@ public sealed class AstEvaluator : IAstVisitor
             if (activeFrame.Function == function)
             {
                 throw new RuntimeError(
-                    $"Recursive call to '{function.Name}' is not supported",
+                    $"Recursive call to '{function.Name}' is not allowed",
                     position);
             }
         }
