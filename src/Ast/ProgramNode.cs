@@ -12,6 +12,8 @@ public sealed class ProgramNode(
     public IReadOnlyList<FunctionDeclaration> Declarations { get; } =
         Array.AsReadOnly(declarations.ToArray());
 
+    public FunctionDeclaration? EntryPoint { get; internal set; }
+
     public override void Accept(IAstVisitor visitor)
     {
         visitor.Visit(this);
