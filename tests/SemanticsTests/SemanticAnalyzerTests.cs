@@ -37,6 +37,15 @@ public class SemanticAnalyzerTests
         { "printInt(x)", AstType.Void },
     };
 
+    public static TheoryData<string, bool> AlwaysReturnsData() => new()
+    {
+        { "", false },
+        { "{ printInt(1); }", false },
+        { "return 0;", true },
+        { "printInt(1); return 0;", true },
+        { "{ { return 1; } } printInt(2);", true },
+    };
+
     [Theory]
     [MemberData(nameof(EntryPointData))]
     public void Analyze_MultipleFunctions_SetsEntryPoint(string source, int mainIndex)
@@ -85,5 +94,17 @@ public class SemanticAnalyzerTests
         BlockStatement body = program.Declarations[0].Body;
         ExpressionStatement statement = Assert.IsType<ExpressionStatement>(body.Statements[1]);
         Assert.Equal(expected, statement.Expression.ResultType);
+    }
+
+    [Theory]
+    [MemberData(nameof(AlwaysReturnsData))]
+    public void Analyze_FunctionBody_SetsAlwaysReturns(string body, bool expected)
+    {
+        ProgramNode program = new Parser($"int main() {{ {body} }}").ParseProgram();
+
+        SemanticAnalyzer.Analyze(program);
+
+        FunctionDeclaration main = Assert.Single(program.Declarations);
+        Assert.Equal(expected, main.Body.AlwaysReturns);
     }
 }
