@@ -6,11 +6,9 @@ public sealed class ParameterDeclaration(
     string name,
     AstType parameterType,
     SourcePosition position)
-    : Declaration(position)
+    : LocalDeclaration(name, parameterType, position)
 {
-    public string Name { get; } = name;
-
-    public AstType ParameterType { get; } = parameterType;
+    public AstType ParameterType => ValueType;
 
     public override void Accept(IAstVisitor visitor)
     {

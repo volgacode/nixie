@@ -6,7 +6,7 @@ internal sealed class CallFrame(FunctionDeclaration function)
 {
     public FunctionDeclaration Function { get; } = function;
 
-    public Scope Scope { get; set; } = new();
+    public Dictionary<LocalDeclaration, int> Locals { get; } = new();
 
     public bool HasReturned { get; private set; }
 

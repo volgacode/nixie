@@ -11,6 +11,7 @@
 	<Folder Name="/src/Parsing/">
 		<Project Path="src/Parsing/Parsing.csproj" />
 	</Folder>
+	<Folder Name="/src/" />
 	<Folder Name="/src/Ast/">
 		<Project Path="src/Ast/Ast.csproj" />
 	</Folder>
@@ -23,10 +24,14 @@
 	<Folder Name="/src/Interpretation/">
 		<Project Path="src/Interpretation/Interpretation.csproj" />
 	</Folder>
+	<Folder Name="/tests/" />
 	<Folder Name="/tests/InterpretationTests/">
 		<Project Path="tests/InterpretationTests/InterpretationTests.csproj" />
 	</Folder>
 	<Folder Name="/tests/ParsingTests/">
 		<Project Path="tests/ParsingTests/ParsingTests.csproj" />
+	</Folder>
+	<Folder Name="/src/Semantics/">
+		<Project Path="src/Semantics/Semantics.csproj" />
 	</Folder>
 </Solution>

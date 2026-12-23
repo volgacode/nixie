@@ -18,112 +18,48 @@ public sealed class AstEvaluator : IAstVisitor
     private readonly TextWriter _output;
     private readonly Stack<int> _values = new();
     private readonly Stack<CallFrame> _frames = new();
-    private readonly Dictionary<string, FunctionDeclaration> _functions = new(StringComparer.Ordinal);
-    private readonly Dictionary<string, BuiltinFunction> _builtins;
 
     public AstEvaluator(TextReader input, TextWriter output)
     {
         _input = input;
         _output = output;
-
-        _builtins = new Dictionary<string, BuiltinFunction>(StringComparer.Ordinal)
-        {
-            ["printInt"] = new(
-                1,
-                1,
-                AstType.Void,
-                (arguments, _) =>
-                {
-                    _output.Write(arguments[0].ToString(CultureInfo.InvariantCulture) + "\n");
-                    return null;
-                }),
-
-            ["inputInt"] = new(
-                0,
-                0,
-                AstType.Int,
-                (_, position) => ReadInteger(position)),
-
-            ["abs"] = new(
-                1,
-                1,
-                AstType.Int,
-                static (arguments, _) => Math.Abs(arguments[0])),
-
-            ["min"] = new(
-                1,
-                int.MaxValue,
-                AstType.Int,
-                static (arguments, _) => arguments.Min()),
-
-            ["max"] = new(
-                1,
-                int.MaxValue,
-                AstType.Int,
-                static (arguments, _) => arguments.Max()),
-        };
     }
 
     private CallFrame CurrentFrame => _frames.Peek();
 
     public void Visit(ProgramNode node)
     {
-        _functions.Clear();
+        FunctionDeclaration main = node.EntryPoint
+            ?? throw new InvalidOperationException(
+                "Semantic analysis is required before execution");
+
         _values.Clear();
-
-        foreach (FunctionDeclaration function in node.Declarations)
-        {
-            function.Accept(this);
-        }
-
-        if (!_functions.TryGetValue("main", out FunctionDeclaration? main))
-        {
-            throw new SemanticError("Entry point 'main' was not found", node.Position);
-        }
-
-        if (main.ReturnType != AstType.Int || main.Parameters.Count != 0)
-        {
-            throw new SemanticError("Entry point must be int main()", main.Position);
-        }
-
-        _ = InvokeFunction(main, [], main.Position);
+        _ = InvokeFunction(main);
     }
 
     public void Visit(FunctionDeclaration node)
     {
-        if (_builtins.ContainsKey(node.Name) || !_functions.TryAdd(node.Name, node))
+        for (int i = node.Parameters.Count - 1; i >= 0; i--)
         {
-            throw new SemanticError(
-                $"Duplicate function '{node.Name}'",
-                node.Position);
+            node.Parameters[i].Accept(this);
         }
+
+        node.Body.Accept(this);
     }
 
     public void Visit(ParameterDeclaration node)
     {
-        EnsureNameAvailable(node.Name, node.Position);
+        CurrentFrame.Locals.Add(node, _values.Pop());
     }
 
     public void Visit(VariableDeclaration node)
     {
-        EnsureNameAvailable(node.Name, node.Position);
-        int value = EvaluateValue(node.Initializer);
-        CurrentFrame.Scope.Declare(node.Name, value);
+        CurrentFrame.Locals[node] = EvaluateValue(node.Initializer);
     }
 
     public void Visit(BlockStatement node)
     {
-        Scope previous = CurrentFrame.Scope;
-        CurrentFrame.Scope = new Scope(previous);
-
-        try
-        {
-            ExecuteStatements(node);
-        }
-        finally
-        {
-            CurrentFrame.Scope = previous;
-        }
+        ExecuteStatements(node);
     }
 
     public void Visit(DeclarationStatement node)
@@ -133,48 +69,21 @@ public sealed class AstEvaluator : IAstVisitor
 
     public void Visit(AssignmentStatement node)
     {
-        Scope scope = ResolveVariable(node.Name, node.Position);
-        int value = EvaluateValue(node.Value);
-        scope.Assign(node.Name, value);
+        CurrentFrame.Locals[node.Target!] = EvaluateValue(node.Value);
     }
 
     public void Visit(ReturnStatement node)
     {
-        CallFrame frame = CurrentFrame;
-
-        if (frame.Function.ReturnType == AstType.Void)
-        {
-            if (node.Expression is not null)
-            {
-                throw new RuntimeError("A void function cannot return a value", node.Position);
-            }
-
-            frame.Return(null);
-        }
-        else
-        {
-            if (node.Expression is null)
-            {
-                throw new RuntimeError("A return value is required", node.Position);
-            }
-
-            frame.Return(EvaluateValue(node.Expression));
-        }
+        CurrentFrame.Return(node.Expression is null ? null : EvaluateValue(node.Expression));
     }
 
     public void Visit(ExpressionStatement node)
     {
-        if (node.Expression is CallExpression call)
+        node.Expression.Accept(this);
+
+        if (node.Expression.ResultType != AstType.Void)
         {
-            _ = InvokeCall(
-                call.Name,
-                call.Arguments,
-                call.Position,
-                allowVoid: true);
-        }
-        else
-        {
-            _ = EvaluateValue(node.Expression);
+            _ = _values.Pop();
         }
     }
 
@@ -185,7 +94,7 @@ public sealed class AstEvaluator : IAstVisitor
 
     public void Visit(VariableExpression node)
     {
-        _values.Push(ResolveVariable(node.Name, node.Position).Read(node.Name));
+        _values.Push(CurrentFrame.Locals[node.Target!]);
     }
 
     public void Visit(UnaryExpression node)
@@ -236,15 +145,29 @@ public sealed class AstEvaluator : IAstVisitor
 
     public void Visit(CallExpression node)
     {
-        int result = InvokeCall(
-            node.Name,
-            node.Arguments,
-            node.Position,
-            allowVoid: false)
-            ?? throw new InvalidOperationException(
-                "A call expression must produce a value");
+        if (node.Target is FunctionDeclaration function)
+        {
+            if (_frames.Any(frame => frame.Function == function))
+            {
+                throw new RuntimeError(
+                    $"Recursive call to '{function.Name}' is not allowed",
+                    node.Position);
+            }
 
-        _values.Push(result);
+            foreach (Expression argument in node.Arguments)
+            {
+                argument.Accept(this);
+            }
+
+            if (InvokeFunction(function) is int value)
+            {
+                _values.Push(value);
+            }
+
+            return;
+        }
+
+        InvokeBuiltin(node);
     }
 
     private void ExecuteStatements(BlockStatement block)
@@ -260,32 +183,6 @@ public sealed class AstEvaluator : IAstVisitor
         }
     }
 
-    private void EnsureNameAvailable(string name, SourcePosition position)
-    {
-        if (_builtins.ContainsKey(name)
-            || _functions.ContainsKey(name)
-            || CurrentFrame.Scope.Find(name) is not null)
-        {
-            throw new RuntimeError($"Name '{name}' is already declared", position);
-        }
-    }
-
-    private Scope ResolveVariable(string name, SourcePosition position)
-    {
-        Scope? scope = CurrentFrame.Scope.Find(name);
-        if (scope is not null)
-        {
-            return scope;
-        }
-
-        if (_functions.ContainsKey(name) || _builtins.ContainsKey(name))
-        {
-            throw new RuntimeError($"'{name}' is not a variable", position);
-        }
-
-        throw new RuntimeError($"Unknown variable '{name}'", position);
-    }
-
     private int EvaluateValue(Expression expression)
     {
         expression.Accept(this);
@@ -293,80 +190,27 @@ public sealed class AstEvaluator : IAstVisitor
         return _values.Pop();
     }
 
-    private int? InvokeCall(
-        string name,
-        IReadOnlyList<Expression> arguments,
-        SourcePosition position,
-        bool allowVoid)
+    private void InvokeBuiltin(CallExpression node)
     {
-        if (name == "main")
+        int[] arguments = EvaluateArguments(node.Arguments);
+
+        if (node.Name == "printInt")
         {
-            throw new RuntimeError(
-                "Calling 'main' is not allowed", position);
+            _output.Write(arguments[0].ToString(CultureInfo.InvariantCulture) + "\n");
+            return;
         }
 
-        if (_builtins.TryGetValue(name, out BuiltinFunction? builtin))
+        int result = node.Name switch
         {
-            int count = arguments.Count;
+            "inputInt" => ReadInteger(node.Position),
+            "abs" => Math.Abs(arguments[0]),
+            "min" => arguments.Min(),
+            "max" => arguments.Max(),
+            _ => throw new InvalidOperationException(
+                $"Unexpected builtin '{node.Name}'"),
+        };
 
-            if (count < builtin.MinArguments || count > builtin.MaxArguments)
-            {
-                throw new RuntimeError(
-                    $"Invalid argument count for '{name}'", position);
-            }
-
-            EnsureValueAllowed(
-                builtin.ReturnType == AstType.Void,
-                allowVoid,
-                position);
-
-            return builtin.Invoke(
-                EvaluateArguments(arguments), position);
-        }
-
-        if (!_functions.TryGetValue(name, out FunctionDeclaration? function))
-        {
-            if (CurrentFrame.Scope.Find(name) is not null)
-            {
-                throw new RuntimeError(
-                    $"'{name}' is not a function", position);
-            }
-
-            throw new RuntimeError(
-                $"Unknown function '{name}'", position);
-        }
-
-        if (arguments.Count != function.Parameters.Count)
-        {
-            throw new RuntimeError(
-                $"Invalid argument count for '{name}'", position);
-        }
-
-        EnsureValueAllowed(
-            function.ReturnType == AstType.Void,
-            allowVoid,
-            position);
-
-        foreach (CallFrame activeFrame in _frames)
-        {
-            if (activeFrame.Function == function)
-            {
-                throw new RuntimeError(
-                    $"Recursive call to '{function.Name}' is not allowed",
-                    position);
-            }
-        }
-
-        return InvokeFunction(
-            function, EvaluateArguments(arguments), position);
-    }
-
-    private static void EnsureValueAllowed(bool isVoid, bool allowVoid, SourcePosition position)
-    {
-        if (isVoid && !allowVoid)
-        {
-            throw new RuntimeError("A void function cannot be used as a value", position);
-        }
+        _values.Push(result);
     }
 
     private int[] EvaluateArguments(IReadOnlyList<Expression> expressions)
@@ -381,44 +225,15 @@ public sealed class AstEvaluator : IAstVisitor
         return arguments;
     }
 
-    private int? InvokeFunction(
-        FunctionDeclaration function,
-        int[] arguments,
-        SourcePosition callPosition)
+    private int? InvokeFunction(FunctionDeclaration function)
     {
         CallFrame frame = new(function);
         _frames.Push(frame);
 
         try
         {
-            for (int i = 0; i < arguments.Length; i++)
-            {
-                ParameterDeclaration parameter = function.Parameters[i];
-
-                parameter.Accept(this);
-                frame.Scope.Declare(parameter.Name, arguments[i]);
-            }
-
-            ExecuteStatements(function.Body);
-
-            if (function.ReturnType == AstType.Void)
-            {
-                return null;
-            }
-
-            if (frame.ReturnValue is int value)
-            {
-                return value;
-            }
-
-            if (function.Name == "main")
-            {
-                return 0;
-            }
-
-            throw new RuntimeError(
-                $"Function '{function.Name}' did not return a value",
-                callPosition);
+            function.Accept(this);
+            return frame.ReturnValue ?? (function.Name == "main" ? 0 : null);
         }
         finally
         {
@@ -474,10 +289,4 @@ public sealed class AstEvaluator : IAstVisitor
 
         return value;
     }
-
-    private sealed record BuiltinFunction(
-        int MinArguments,
-        int MaxArguments,
-        AstType ReturnType,
-        Func<int[], SourcePosition, int?> Invoke);
 }
