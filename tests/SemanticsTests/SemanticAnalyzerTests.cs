@@ -26,6 +26,17 @@ public class SemanticAnalyzerTests
         "int f(int x) { return x; } int main() { int x = 2; x = f(x); }",
     };
 
+    public static TheoryData<string, AstType> ExpressionTypeData() => new()
+    {
+        { "1", AstType.Int },
+        { "x", AstType.Int },
+        { "-x", AstType.Int },
+        { "2 * x + 4", AstType.Int },
+        { "min(x, 3)", AstType.Int },
+        { "f(x)", AstType.Int },
+        { "printInt(x)", AstType.Void },
+    };
+
     [Theory]
     [MemberData(nameof(EntryPointData))]
     public void Analyze_MultipleFunctions_SetsEntryPoint(string source, int mainIndex)
@@ -60,5 +71,19 @@ public class SemanticAnalyzerTests
         Assert.Same(local.Declaration, argument.Target);
         Assert.Same(function, call.Target);
         Assert.Same(Assert.Single(function.Parameters), read.Target);
+    }
+
+    [Theory]
+    [MemberData(nameof(ExpressionTypeData))]
+    public void Analyze_ExpressionStatement_SetsResultType(string expression, AstType expected)
+    {
+        string source = $"int main() {{ int x = 2; {expression}; }} int f(int n) {{ return n; }}";
+        ProgramNode program = new Parser(source).ParseProgram();
+
+        SemanticAnalyzer.Analyze(program);
+
+        BlockStatement body = program.Declarations[0].Body;
+        ExpressionStatement statement = Assert.IsType<ExpressionStatement>(body.Statements[1]);
+        Assert.Equal(expected, statement.Expression.ResultType);
     }
 }
