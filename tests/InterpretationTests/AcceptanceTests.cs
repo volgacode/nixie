@@ -251,7 +251,6 @@ public class AcceptanceTests
         { "void f() { { return; } printInt(99); } int main() { f(); printInt(1); }", "1\n" },
         { "int main() { printInt(1); return 0; printInt(2); }", "1\n" },
         { "void f() { return; } int main() { f(); printInt(7); }", "7\n" },
-        { "int main() { return 0; x = 1; }", string.Empty },
     };
 
     public static TheoryData<string, string, string> IntegerInputData() => new()
@@ -406,74 +405,95 @@ public class AcceptanceTests
         { "int main() { printInt(inputInt()); }", "+ 42\n", 1, 23, "integer", string.Empty },
     };
 
+    public static TheoryData<string, string, int, int, string, string> RecursionErrorData() => new()
+    {
+        { "int f() { return f(); } int main() { f(); }", string.Empty, 1, 18, "recursive", string.Empty },
+        { "int f() { return g(); } int g() { return f(); } int main() { f(); }", string.Empty, 1, 42, "recursive", string.Empty },
+    };
+
     public static TheoryData<string, int, int, string> SemanticErrorData() => new()
     {
-        { "int foo() { printInt(inputInt()); }", 1, 1, "main" },
+        { "int foo() { printInt(inputInt()); return 0; }", 1, 1, "main" },
         { "void main() { printInt(inputInt()); }", 1, 6, "int main()" },
-        { "int Main() {}", 1, 1, "main" },
+        { "int Main() { return 0; }", 1, 1, "main" },
         { "int main(int a) { printInt(inputInt()); }", 1, 5, "int main()" },
         { "int main() { printInt(inputInt()); }\nint main() {}", 2, 5, "duplicate" },
         { "int f() { return 1; } int f(int x) { return x; } int main() { f(); }", 1, 27, "duplicate" },
         { "int main() { printInt(inputInt()); }\nint abs(int x) { return x; }", 2, 5, "duplicate" },
     };
 
-    public static TheoryData<string, string, int, int, string, string> FunctionCallErrorData() => new()
+    public static TheoryData<string, int, int, string> FunctionCallErrorData() => new()
     {
-        { "int main() { printInt(); }", string.Empty, 1, 14, "argument", string.Empty },
-        { "int main() { printInt(1, 2); }", string.Empty, 1, 14, "argument", string.Empty },
-        { "int main() { abs(); }", string.Empty, 1, 14, "argument", string.Empty },
-        { "int main() { foo(1); }", string.Empty, 1, 14, "unknown function", string.Empty },
-        { "int main() { int x = 1; x(); }", string.Empty, 1, 25, "not a function", string.Empty },
-        { "int main() { int x = 1; { x(); } }", string.Empty, 1, 27, "not a function", string.Empty },
-        { "void f(int x) { x(); } int main() { f(1); }", string.Empty, 1, 17, "not a function", string.Empty },
-        { "int main() { { int x = 1; } x(); }", string.Empty, 1, 29, "unknown function", string.Empty },
-        { "int main() { main(); }", string.Empty, 1, 14, "main", string.Empty },
-        { "int main() { abs(1, 2); }", string.Empty, 1, 14, "argument", string.Empty },
-        { "int main() { inputInt(1); }", string.Empty, 1, 14, "argument", string.Empty },
-        { "int main() { PrintInt(1); }", string.Empty, 1, 14, "unknown function", string.Empty },
-        { "int f(int x) { return x; } int main() { f(); }", string.Empty, 1, 41, "argument", string.Empty },
-        { "int f() { return 1; } int main() { f(2); }", string.Empty, 1, 36, "argument", string.Empty },
-        { "int main() { min(); }", string.Empty, 1, 14, "argument", string.Empty },
-        { "int main() { max(); }", string.Empty, 1, 14, "argument", string.Empty },
-        { "int f() { return f(); } int main() { f(); }", string.Empty, 1, 18, "recursive", string.Empty },
-        { "int f() { return g(); } int g() { return f(); } int main() { f(); }", string.Empty, 1, 42, "recursive", string.Empty },
+        { "int main() { printInt(); }", 1, 14, "argument" },
+        { "int main() { printInt(1, 2); }", 1, 14, "argument" },
+        { "int main() { abs(); }", 1, 14, "argument" },
+        { "int main() { foo(1); }", 1, 14, "unknown function" },
+        { "int main() { int x = 1; x(); }", 1, 25, "not a function" },
+        { "int main() { int x = 1; { x(); } }", 1, 27, "not a function" },
+        { "void f(int x) { x(); } int main() { f(1); }", 1, 17, "not a function" },
+        { "int main() { { int x = 1; } x(); }", 1, 29, "unknown function" },
+        { "int main() { main(); }", 1, 14, "main" },
+        { "int main() { abs(1, 2); }", 1, 14, "argument" },
+        { "int main() { inputInt(1); }", 1, 14, "argument" },
+        { "int main() { PrintInt(1); }", 1, 14, "unknown function" },
+        { "int f(int x) { return x; } int main() { f(); }", 1, 41, "argument" },
+        { "int f() { return 1; } int main() { f(2); }", 1, 36, "argument" },
+        { "int main() { min(); }", 1, 14, "argument" },
+        { "int main() { max(); }", 1, 14, "argument" },
     };
 
-    public static TheoryData<string, string, int, int, string, string> NameResolutionErrorData() => new()
+    public static TheoryData<string, int, int, string> NameResolutionErrorData() => new()
     {
-        { "int main() { x = 1; }", string.Empty, 1, 14, "unknown variable", string.Empty },
-        { "int main() { printInt(x); }", string.Empty, 1, 23, "unknown variable", string.Empty },
-        { "int main() { int x = x + 1; }", string.Empty, 1, 22, "unknown variable", string.Empty },
-        { "int main() { int x = 1; int x = 2; }", string.Empty, 1, 29, "already declared", string.Empty },
-        { "int main() { int x = 1; { int x = 2; } }", string.Empty, 1, 31, "already declared", string.Empty },
-        { "int main() { { int x = 1; } printInt(x); }", string.Empty, 1, 38, "unknown variable", string.Empty },
-        { "int f() { return x; } int main() { int x = 1; printInt(f()); }", string.Empty, 1, 18, "unknown variable", string.Empty },
-        { "int f(int x) { int x = 2; return x; } int main() { f(1); }", string.Empty, 1, 20, "already declared", string.Empty },
-        { "int f(int x, int x) { return x; } int main() { f(1, 2); }", string.Empty, 1, 18, "already declared", string.Empty },
-        { "int f() { return 1; } int main() { int f = 2; }", string.Empty, 1, 40, "already declared", string.Empty },
-        { "int main() { int f = 2; } int f() { return 1; }", string.Empty, 1, 18, "already declared", string.Empty },
-        { "int main() { int printInt = 1; }", string.Empty, 1, 18, "already declared", string.Empty },
-        { "int f(int max) { return max; } int main() { f(1); }", string.Empty, 1, 11, "already declared", string.Empty },
-        { "int main() { abs + 1; }", string.Empty, 1, 14, "not a variable", string.Empty },
-        { "int main() { x; }", string.Empty, 1, 14, "unknown variable", string.Empty },
-        { "int f() { return 1; } int main() { f = 2; }", string.Empty, 1, 36, "not a variable", string.Empty },
+        { "int main() { x = 1; }", 1, 14, "unknown variable" },
+        { "int main() { printInt(x); }", 1, 23, "unknown variable" },
+        { "int main() { int x = x + 1; }", 1, 22, "unknown variable" },
+        { "int main() { int x = 1; int x = 2; }", 1, 29, "already declared" },
+        { "int main() { int x = 1; { int x = 2; } }", 1, 31, "already declared" },
+        { "int main() { { int x = 1; } printInt(x); }", 1, 38, "unknown variable" },
+        { "int f() { return x; } int main() { int x = 1; printInt(f()); }", 1, 18, "unknown variable" },
+        { "int f(int x) { int x = 2; return x; } int main() { f(1); }", 1, 20, "already declared" },
+        { "int f(int x, int x) { return x; } int main() { f(1, 2); }", 1, 18, "already declared" },
+        { "int f() { return 1; } int main() { int f = 2; }", 1, 40, "already declared" },
+        { "int main() { int f = 2; } int f() { return 1; }", 1, 18, "already declared" },
+        { "int main() { int printInt = 1; }", 1, 18, "already declared" },
+        { "int f(int max) { return max; } int main() { f(1); }", 1, 11, "already declared" },
+        { "int main() { abs + 1; }", 1, 14, "not a variable" },
+        { "int main() { x; }", 1, 14, "unknown variable" },
+        { "int f() { return 1; } int main() { f = 2; }", 1, 36, "not a variable" },
+        { "int main() { printInt(x); int x = 1; }", 1, 23, "unknown variable" },
+        { "int main() { { int x = 1; } x = 2; }", 1, 29, "unknown variable" },
     };
 
-    public static TheoryData<string, string, int, int, string, string> ReturnAndVoidErrorData() => new()
+    public static TheoryData<string, int, int, string> ReturnAndVoidErrorData() => new()
     {
-        { "int main() { printInt(1) + 2; }", string.Empty, 1, 14, "void", string.Empty },
-        { "int main() { 1 + printInt(2); }", string.Empty, 1, 18, "void", string.Empty },
-        { "int f() { return; } int main() { f(); }", string.Empty, 1, 11, "return value", string.Empty },
-        { "void f() { return 1; } int main() { f(); }", string.Empty, 1, 12, "void", string.Empty },
-        { "int f() {} int main() { printInt(f()); }", string.Empty, 1, 34, "return", string.Empty },
-        { "void f() { printInt(7); } int main() { int x = f(); }", string.Empty, 1, 48, "void", string.Empty },
-        { "int main() { return; }", string.Empty, 1, 14, "return value", string.Empty },
-        { "void f() {} int main() { printInt(f()); }", string.Empty, 1, 35, "void", string.Empty },
-        { "int main() { int x = 1; x = printInt(2); }", string.Empty, 1, 29, "void", string.Empty },
-        { "int main() { -printInt(2); }", string.Empty, 1, 15, "void", string.Empty },
-        { "int main() { return (printInt(5)); }", string.Empty, 1, 22, "void", string.Empty },
-        { "void f(int a, int b) {} int main() { f(1, printInt(99)); }", string.Empty, 1, 43, "void", string.Empty },
-        { "int f() {} int main() { f(); }", string.Empty, 1, 25, "return", string.Empty },
+        { "int main() { printInt(1) + 2; }", 1, 14, "void" },
+        { "int main() { 1 + printInt(2); }", 1, 18, "void" },
+        { "int f() { return; } int main() { f(); }", 1, 11, "return value" },
+        { "void f() { return 1; } int main() { f(); }", 1, 12, "void" },
+        { "int f() {} int main() { printInt(f()); }", 1, 5, "return" },
+        { "void f() { printInt(7); } int main() { int x = f(); }", 1, 48, "void" },
+        { "int main() { return; }", 1, 14, "return value" },
+        { "void f() {} int main() { printInt(f()); }", 1, 35, "void" },
+        { "int main() { int x = 1; x = printInt(2); }", 1, 29, "void" },
+        { "int main() { -printInt(2); }", 1, 15, "void" },
+        { "int main() { return (printInt(5)); }", 1, 22, "void" },
+        { "void f(int a, int b) {} int main() { f(1, printInt(99)); }", 1, 43, "void" },
+        { "int f() {} int main() { f(); }", 1, 5, "return" },
+        { "void f(int x) { x = printInt(1); } int main() { f(0); }", 1, 21, "void" },
+        { "int main() { max(1, printInt(2)); }", 1, 21, "void" },
+        { "void f() {} int main() { 2 * f(); }", 1, 30, "void" },
+    };
+
+    public static TheoryData<string, int, int, string> WholeProgramSemanticErrorData() => new()
+    {
+        { "int main() { return 0; x = 1; }", 1, 24, "unknown variable" },
+        { "int main() { return 0; return; }", 1, 24, "return value" },
+        { "int main() { printInt(inputInt());\n    missing();\n}", 2, 5, "unknown function" },
+        { "int main() { printInt(1 / 0); printInt(x); }", 1, 40, "unknown variable" },
+        { "int main() { printInt(inputInt()); }\nint f() { return x; }", 2, 18, "unknown variable" },
+        { "int main() {}\nint f() {}", 2, 5, "return" },
+        { "int main() {}\nvoid f(int x, int x) {}", 2, 19, "already declared" },
+        { "int main() {}\nvoid f() { main(); }", 2, 12, "main" },
     };
 
     public static TheoryData<string, string> MultiLineSourceData() => new()
@@ -579,9 +599,7 @@ public class AcceptanceTests
     [Theory]
     [MemberData(nameof(ArithmeticErrorData))]
     [MemberData(nameof(InputErrorData))]
-    [MemberData(nameof(FunctionCallErrorData))]
-    [MemberData(nameof(NameResolutionErrorData))]
-    [MemberData(nameof(ReturnAndVoidErrorData))]
+    [MemberData(nameof(RecursionErrorData))]
     public void Run_RuntimeError_ReportsPositionAndMessage(
         string source, string input, int line, int column, string messagePart, string expectedOutput)
     {
@@ -595,6 +613,10 @@ public class AcceptanceTests
 
     [Theory]
     [MemberData(nameof(SemanticErrorData))]
+    [MemberData(nameof(FunctionCallErrorData))]
+    [MemberData(nameof(NameResolutionErrorData))]
+    [MemberData(nameof(ReturnAndVoidErrorData))]
+    [MemberData(nameof(WholeProgramSemanticErrorData))]
     public void Run_SemanticError_ReportsPositionAndMessage(string source, int line, int column, string messagePart)
     {
         const string input = "7\n8\n";
