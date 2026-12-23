@@ -6,6 +6,8 @@ using Execution;
 
 using Parsing;
 
+using Semantics;
+
 using static Diagnostics.ErrorException;
 
 namespace Interpretation;
@@ -46,6 +48,8 @@ public static class Interpreter
         {
             Parser parser = new(source);
             ProgramNode program = parser.ParseProgram();
+
+            SemanticAnalyzer.Analyze(program);
 
             AstEvaluator evaluator = new(stdin, stdout);
             program.Accept(evaluator);
