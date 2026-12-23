@@ -539,6 +539,57 @@ public class AcceptanceTests
         { "int main() { printInt(4); return 2; }", "4\n" },
     };
 
+    public static TheoryData<string, string> IfStatementData() => new()
+    {
+        { "int main() { if (1 < 2) { printInt(1); } }", "1\n" },
+        { "int main() { if (2 < 2) { printInt(1); } printInt(2); }", "2\n" },
+        { "int main() { if (3 > 2) { printInt(1); } else { printInt(0); } }", "1\n" },
+        { "int main() { if (2 > 2) { printInt(1); } else { printInt(0); } }", "0\n" },
+        { "int main() { if (2 <= 2) { printInt(1); } }", "1\n" },
+        { "int main() { if (2 >= 2) { printInt(1); } }", "1\n" },
+        { "int main() { if (1 + 2 * 3 == 7) { printInt(1); } }", "1\n" },
+        { "int main() { if (3 != 3) { printInt(1 / 0); } else { printInt(0); } }", "0\n" },
+    };
+
+    public static TheoryData<string, string> WhileStatementData() => new()
+    {
+        { "int main() { while (1 > 2) { printInt(1 / 0); } printInt(7); }", "7\n" },
+        { "int main() { int i = 3; while (i > 0) { printInt(i); i = i - 1; } }", "3\n2\n1\n" },
+        { "int main() { int i = 0; while (i < 3) { int x = i * 2; printInt(x); i = i + 1; } }", "0\n2\n4\n" },
+        { "int main() { int i = 0; while (i < 2) { i = i + 1; return 0; } printInt(9); }", string.Empty },
+    };
+
+    public static TheoryData<string, string> ForStatementData() => new()
+    {
+        { "int main() { for (int i = 3; i < 3; i = i + 1) { printInt(i); } }", string.Empty },
+        { "int main() { for (int i = 0; i < 3; i = i + 1) { printInt(i); } }", "0\n1\n2\n" },
+        { "int main() { for (int i = 2; i > 0; i = i - 1) { printInt(i); } int i = 7; printInt(i); }", "2\n1\n7\n" },
+        { "int main() { for (int i = 0; i < 1; i = i / 0) { printInt(i); return 0; } }", "0\n" },
+    };
+
+    public static TheoryData<string, string> BreakStatementData() => new()
+    {
+        { "int main() { int i = 0; while (i < 3) { i = i + 1; break; } printInt(i); }", "1\n" },
+        { "int main() { for (int i = 0; i < 5; i = i + 1) { if (i == 2) { break; } printInt(i); } }", "0\n1\n" },
+        { "int main() { for (int i = 0; i < 1; i = i / 0) { break; } printInt(7); }", "7\n" },
+        {
+            """
+            int main() {
+                for (int i = 1; i <= 2; i = i + 1) {
+                    int j = 0;
+                    while (j < 3) {
+                        j = j + 1;
+                        printInt(i);
+                        break;
+                    }
+                    printInt(0);
+                }
+            }
+            """,
+            "1\n0\n2\n0\n"
+        },
+    };
+
     [Theory]
     [MemberData(nameof(BasicProgramData))]
     [MemberData(nameof(ArithmeticData))]
@@ -548,6 +599,10 @@ public class AcceptanceTests
     [MemberData(nameof(ReturnData))]
     [MemberData(nameof(ExitCodeData))]
     [MemberData(nameof(MultiLineSourceData))]
+    [MemberData(nameof(IfStatementData))]
+    [MemberData(nameof(WhileStatementData))]
+    [MemberData(nameof(ForStatementData))]
+    [MemberData(nameof(BreakStatementData))]
     public void Run_ValidProgram_WritesExpectedOutput(string source, string expectedOutput)
     {
         InterpreterTestRunner.RunResult result = InterpreterTestRunner.RunSource(source);
