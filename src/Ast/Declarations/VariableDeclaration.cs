@@ -9,11 +9,9 @@ public sealed class VariableDeclaration(
     AstType variableType,
     Expression initializer,
     SourcePosition position)
-    : Declaration(position)
+    : LocalDeclaration(name, variableType, position)
 {
-    public string Name { get; } = name;
-
-    public AstType VariableType { get; } = variableType;
+    public AstType VariableType => ValueType;
 
     public Expression Initializer { get; } = initializer;
 

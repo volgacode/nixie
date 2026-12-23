@@ -1,3 +1,4 @@
+using Ast.Declarations;
 using Ast.Expressions;
 
 using Common;
@@ -13,6 +14,8 @@ public sealed class AssignmentStatement(
     public string Name { get; } = name;
 
     public Expression Value { get; } = value;
+
+    public LocalDeclaration? Target { get; internal set; }
 
     public override void Accept(IAstVisitor visitor)
     {
