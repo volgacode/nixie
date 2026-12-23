@@ -1,0 +1,116 @@
+using Ast;
+using Ast.Declarations;
+using Ast.Expressions;
+using Ast.Statements;
+
+using static Diagnostics.ErrorException;
+
+namespace Semantics;
+
+internal sealed class TypeCheckingPass : AbstractPass
+{
+    private AstType _returnType;
+
+    public override void Visit(FunctionDeclaration node)
+    {
+        _returnType = node.ReturnType;
+        base.Visit(node);
+    }
+
+    public override void Visit(VariableDeclaration node)
+    {
+        base.Visit(node);
+        RequireType(node.Initializer, node.VariableType);
+    }
+
+    public override void Visit(AssignmentStatement node)
+    {
+        base.Visit(node);
+        RequireType(node.Value, node.Target!.ValueType);
+    }
+
+    public override void Visit(ReturnStatement node)
+    {
+        if (_returnType == AstType.Void)
+        {
+            if (node.Expression is not null)
+            {
+                throw new SemanticError(
+                    "A void function cannot return a value", node.Position);
+            }
+
+            return;
+        }
+
+        if (node.Expression is null)
+        {
+            throw new SemanticError(
+                "A return value is required", node.Position);
+        }
+
+        base.Visit(node);
+        RequireType(node.Expression, _returnType);
+    }
+
+    public override void Visit(IntegerLiteral node)
+    {
+        node.ResultType = AstType.Int;
+    }
+
+    public override void Visit(VariableExpression node)
+    {
+        node.ResultType = node.Target!.ValueType;
+    }
+
+    public override void Visit(UnaryExpression node)
+    {
+        base.Visit(node);
+        RequireType(node.Operand, AstType.Int);
+        node.ResultType = AstType.Int;
+    }
+
+    public override void Visit(BinaryExpression node)
+    {
+        base.Visit(node);
+        RequireType(node.Left, AstType.Int);
+        RequireType(node.Right, AstType.Int);
+        node.ResultType = AstType.Int;
+    }
+
+    public override void Visit(CallExpression node)
+    {
+        IFunctionSymbol function = node.Target!;
+
+        if (!function.AcceptsArgumentCount(node.Arguments.Count))
+        {
+            throw new SemanticError(
+                $"Invalid argument count for '{node.Name}'", node.Position);
+        }
+
+        base.Visit(node);
+
+        for (int i = 0; i < node.Arguments.Count; i++)
+        {
+            RequireType(node.Arguments[i], function.GetParameterType(i));
+        }
+
+        node.ResultType = function.ReturnType;
+    }
+
+    private static void RequireType(Expression expression, AstType expected)
+    {
+        if (expression.ResultType == AstType.Void)
+        {
+            throw new SemanticError(
+                "A void function cannot be used as a value",
+                expression.Position);
+        }
+
+        if (expression.ResultType != expected)
+        {
+            throw new SemanticError(
+                $"Expected {expected} but found {expression.ResultType}",
+                expression.Position);
+        }
+    }
+}
