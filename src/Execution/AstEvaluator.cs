@@ -86,7 +86,7 @@ public sealed class AstEvaluator : IAstVisitor
             throw new SemanticError("Entry point must be int main()", main.Position);
         }
 
-        _ = InvokeFunction(main, [], main.Position);
+        _ = InvokeFunction(main, main.Position);
     }
 
     public void Visit(FunctionDeclaration node)
@@ -101,29 +101,17 @@ public sealed class AstEvaluator : IAstVisitor
 
     public void Visit(ParameterDeclaration node)
     {
-        EnsureNameAvailable(node.Name, node.Position);
+        CurrentFrame.Locals.Add(node, _values.Pop());
     }
 
     public void Visit(VariableDeclaration node)
     {
-        EnsureNameAvailable(node.Name, node.Position);
-        int value = EvaluateValue(node.Initializer);
-        CurrentFrame.Scope.Declare(node.Name, value);
+        CurrentFrame.Locals[node] = EvaluateValue(node.Initializer);
     }
 
     public void Visit(BlockStatement node)
     {
-        Scope previous = CurrentFrame.Scope;
-        CurrentFrame.Scope = new Scope(previous);
-
-        try
-        {
-            ExecuteStatements(node);
-        }
-        finally
-        {
-            CurrentFrame.Scope = previous;
-        }
+        ExecuteStatements(node);
     }
 
     public void Visit(DeclarationStatement node)
@@ -133,9 +121,7 @@ public sealed class AstEvaluator : IAstVisitor
 
     public void Visit(AssignmentStatement node)
     {
-        Scope scope = ResolveVariable(node.Name, node.Position);
-        int value = EvaluateValue(node.Value);
-        scope.Assign(node.Name, value);
+        CurrentFrame.Locals[node.Target!] = EvaluateValue(node.Value);
     }
 
     public void Visit(ReturnStatement node)
@@ -185,7 +171,7 @@ public sealed class AstEvaluator : IAstVisitor
 
     public void Visit(VariableExpression node)
     {
-        _values.Push(ResolveVariable(node.Name, node.Position).Read(node.Name));
+        _values.Push(CurrentFrame.Locals[node.Target!]);
     }
 
     public void Visit(UnaryExpression node)
@@ -260,32 +246,6 @@ public sealed class AstEvaluator : IAstVisitor
         }
     }
 
-    private void EnsureNameAvailable(string name, SourcePosition position)
-    {
-        if (_builtins.ContainsKey(name)
-            || _functions.ContainsKey(name)
-            || CurrentFrame.Scope.Find(name) is not null)
-        {
-            throw new RuntimeError($"Name '{name}' is already declared", position);
-        }
-    }
-
-    private Scope ResolveVariable(string name, SourcePosition position)
-    {
-        Scope? scope = CurrentFrame.Scope.Find(name);
-        if (scope is not null)
-        {
-            return scope;
-        }
-
-        if (_functions.ContainsKey(name) || _builtins.ContainsKey(name))
-        {
-            throw new RuntimeError($"'{name}' is not a variable", position);
-        }
-
-        throw new RuntimeError($"Unknown variable '{name}'", position);
-    }
-
     private int EvaluateValue(Expression expression)
     {
         expression.Accept(this);
@@ -324,17 +284,7 @@ public sealed class AstEvaluator : IAstVisitor
                 EvaluateArguments(arguments), position);
         }
 
-        if (!_functions.TryGetValue(name, out FunctionDeclaration? function))
-        {
-            if (CurrentFrame.Scope.Find(name) is not null)
-            {
-                throw new RuntimeError(
-                    $"'{name}' is not a function", position);
-            }
-
-            throw new RuntimeError(
-                $"Unknown function '{name}'", position);
-        }
+        FunctionDeclaration function = _functions[name];
 
         if (arguments.Count != function.Parameters.Count)
         {
@@ -357,8 +307,12 @@ public sealed class AstEvaluator : IAstVisitor
             }
         }
 
-        return InvokeFunction(
-            function, EvaluateArguments(arguments), position);
+        foreach (Expression argument in arguments)
+        {
+            argument.Accept(this);
+        }
+
+        return InvokeFunction(function, position);
     }
 
     private static void EnsureValueAllowed(bool isVoid, bool allowVoid, SourcePosition position)
@@ -383,7 +337,6 @@ public sealed class AstEvaluator : IAstVisitor
 
     private int? InvokeFunction(
         FunctionDeclaration function,
-        int[] arguments,
         SourcePosition callPosition)
     {
         CallFrame frame = new(function);
@@ -391,12 +344,9 @@ public sealed class AstEvaluator : IAstVisitor
 
         try
         {
-            for (int i = 0; i < arguments.Length; i++)
+            for (int i = function.Parameters.Count - 1; i >= 0; i--)
             {
-                ParameterDeclaration parameter = function.Parameters[i];
-
-                parameter.Accept(this);
-                frame.Scope.Declare(parameter.Name, arguments[i]);
+                function.Parameters[i].Accept(this);
             }
 
             ExecuteStatements(function.Body);
