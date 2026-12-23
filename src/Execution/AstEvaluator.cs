@@ -18,85 +18,33 @@ public sealed class AstEvaluator : IAstVisitor
     private readonly TextWriter _output;
     private readonly Stack<int> _values = new();
     private readonly Stack<CallFrame> _frames = new();
-    private readonly Dictionary<string, FunctionDeclaration> _functions = new(StringComparer.Ordinal);
-    private readonly Dictionary<string, BuiltinFunction> _builtins;
 
     public AstEvaluator(TextReader input, TextWriter output)
     {
         _input = input;
         _output = output;
-
-        _builtins = new Dictionary<string, BuiltinFunction>(StringComparer.Ordinal)
-        {
-            ["printInt"] = new(
-                1,
-                1,
-                AstType.Void,
-                (arguments, _) =>
-                {
-                    _output.Write(arguments[0].ToString(CultureInfo.InvariantCulture) + "\n");
-                    return null;
-                }),
-
-            ["inputInt"] = new(
-                0,
-                0,
-                AstType.Int,
-                (_, position) => ReadInteger(position)),
-
-            ["abs"] = new(
-                1,
-                1,
-                AstType.Int,
-                static (arguments, _) => Math.Abs(arguments[0])),
-
-            ["min"] = new(
-                1,
-                int.MaxValue,
-                AstType.Int,
-                static (arguments, _) => arguments.Min()),
-
-            ["max"] = new(
-                1,
-                int.MaxValue,
-                AstType.Int,
-                static (arguments, _) => arguments.Max()),
-        };
     }
 
     private CallFrame CurrentFrame => _frames.Peek();
 
     public void Visit(ProgramNode node)
     {
-        _functions.Clear();
+        FunctionDeclaration main = node.EntryPoint
+            ?? throw new InvalidOperationException(
+                "Semantic analysis is required before execution");
+
         _values.Clear();
-
-        foreach (FunctionDeclaration function in node.Declarations)
-        {
-            function.Accept(this);
-        }
-
-        if (!_functions.TryGetValue("main", out FunctionDeclaration? main))
-        {
-            throw new SemanticError("Entry point 'main' was not found", node.Position);
-        }
-
-        if (main.ReturnType != AstType.Int || main.Parameters.Count != 0)
-        {
-            throw new SemanticError("Entry point must be int main()", main.Position);
-        }
-
         _ = InvokeFunction(main, main.Position);
     }
 
     public void Visit(FunctionDeclaration node)
     {
-        if (_builtins.ContainsKey(node.Name) || !_functions.TryAdd(node.Name, node))
+        for (int i = node.Parameters.Count - 1; i >= 0; i--)
         {
-            throw new SemanticError(
-                $"Duplicate function '{node.Name}'",
-                node.Position);
+            node.Parameters[i].Accept(this);
         }
+
+        node.Body.Accept(this);
     }
 
     public void Visit(ParameterDeclaration node)
@@ -150,17 +98,11 @@ public sealed class AstEvaluator : IAstVisitor
 
     public void Visit(ExpressionStatement node)
     {
-        if (node.Expression is CallExpression call)
+        node.Expression.Accept(this);
+
+        if (node.Expression.ResultType != AstType.Void)
         {
-            _ = InvokeCall(
-                call.Name,
-                call.Arguments,
-                call.Position,
-                allowVoid: true);
-        }
-        else
-        {
-            _ = EvaluateValue(node.Expression);
+            _ = _values.Pop();
         }
     }
 
@@ -222,15 +164,29 @@ public sealed class AstEvaluator : IAstVisitor
 
     public void Visit(CallExpression node)
     {
-        int result = InvokeCall(
-            node.Name,
-            node.Arguments,
-            node.Position,
-            allowVoid: false)
-            ?? throw new InvalidOperationException(
-                "A call expression must produce a value");
+        if (node.Target is FunctionDeclaration function)
+        {
+            if (_frames.Any(frame => frame.Function == function))
+            {
+                throw new RuntimeError(
+                    $"Recursive call to '{function.Name}' is not allowed",
+                    node.Position);
+            }
 
-        _values.Push(result);
+            foreach (Expression argument in node.Arguments)
+            {
+                argument.Accept(this);
+            }
+
+            if (InvokeFunction(function, node.Position) is int value)
+            {
+                _values.Push(value);
+            }
+
+            return;
+        }
+
+        InvokeBuiltin(node);
     }
 
     private void ExecuteStatements(BlockStatement block)
@@ -253,74 +209,27 @@ public sealed class AstEvaluator : IAstVisitor
         return _values.Pop();
     }
 
-    private int? InvokeCall(
-        string name,
-        IReadOnlyList<Expression> arguments,
-        SourcePosition position,
-        bool allowVoid)
+    private void InvokeBuiltin(CallExpression node)
     {
-        if (name == "main")
+        int[] arguments = EvaluateArguments(node.Arguments);
+
+        if (node.Name == "printInt")
         {
-            throw new RuntimeError(
-                "Calling 'main' is not allowed", position);
+            _output.Write(arguments[0].ToString(CultureInfo.InvariantCulture) + "\n");
+            return;
         }
 
-        if (_builtins.TryGetValue(name, out BuiltinFunction? builtin))
+        int result = node.Name switch
         {
-            int count = arguments.Count;
+            "inputInt" => ReadInteger(node.Position),
+            "abs" => Math.Abs(arguments[0]),
+            "min" => arguments.Min(),
+            "max" => arguments.Max(),
+            _ => throw new InvalidOperationException(
+                $"Unexpected builtin '{node.Name}'"),
+        };
 
-            if (count < builtin.MinArguments || count > builtin.MaxArguments)
-            {
-                throw new RuntimeError(
-                    $"Invalid argument count for '{name}'", position);
-            }
-
-            EnsureValueAllowed(
-                builtin.ReturnType == AstType.Void,
-                allowVoid,
-                position);
-
-            return builtin.Invoke(
-                EvaluateArguments(arguments), position);
-        }
-
-        FunctionDeclaration function = _functions[name];
-
-        if (arguments.Count != function.Parameters.Count)
-        {
-            throw new RuntimeError(
-                $"Invalid argument count for '{name}'", position);
-        }
-
-        EnsureValueAllowed(
-            function.ReturnType == AstType.Void,
-            allowVoid,
-            position);
-
-        foreach (CallFrame activeFrame in _frames)
-        {
-            if (activeFrame.Function == function)
-            {
-                throw new RuntimeError(
-                    $"Recursive call to '{function.Name}' is not allowed",
-                    position);
-            }
-        }
-
-        foreach (Expression argument in arguments)
-        {
-            argument.Accept(this);
-        }
-
-        return InvokeFunction(function, position);
-    }
-
-    private static void EnsureValueAllowed(bool isVoid, bool allowVoid, SourcePosition position)
-    {
-        if (isVoid && !allowVoid)
-        {
-            throw new RuntimeError("A void function cannot be used as a value", position);
-        }
+        _values.Push(result);
     }
 
     private int[] EvaluateArguments(IReadOnlyList<Expression> expressions)
@@ -344,12 +253,7 @@ public sealed class AstEvaluator : IAstVisitor
 
         try
         {
-            for (int i = function.Parameters.Count - 1; i >= 0; i--)
-            {
-                function.Parameters[i].Accept(this);
-            }
-
-            ExecuteStatements(function.Body);
+            function.Accept(this);
 
             if (function.ReturnType == AstType.Void)
             {
@@ -424,10 +328,4 @@ public sealed class AstEvaluator : IAstVisitor
 
         return value;
     }
-
-    private sealed record BuiltinFunction(
-        int MinArguments,
-        int MaxArguments,
-        AstType ReturnType,
-        Func<int[], SourcePosition, int?> Invoke);
 }
