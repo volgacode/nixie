@@ -34,7 +34,7 @@ public sealed class AstEvaluator : IAstVisitor
                 "Semantic analysis is required before execution");
 
         _values.Clear();
-        _ = InvokeFunction(main, main.Position);
+        _ = InvokeFunction(main);
     }
 
     public void Visit(FunctionDeclaration node)
@@ -74,26 +74,7 @@ public sealed class AstEvaluator : IAstVisitor
 
     public void Visit(ReturnStatement node)
     {
-        CallFrame frame = CurrentFrame;
-
-        if (frame.Function.ReturnType == AstType.Void)
-        {
-            if (node.Expression is not null)
-            {
-                throw new RuntimeError("A void function cannot return a value", node.Position);
-            }
-
-            frame.Return(null);
-        }
-        else
-        {
-            if (node.Expression is null)
-            {
-                throw new RuntimeError("A return value is required", node.Position);
-            }
-
-            frame.Return(EvaluateValue(node.Expression));
-        }
+        CurrentFrame.Return(node.Expression is null ? null : EvaluateValue(node.Expression));
     }
 
     public void Visit(ExpressionStatement node)
@@ -178,7 +159,7 @@ public sealed class AstEvaluator : IAstVisitor
                 argument.Accept(this);
             }
 
-            if (InvokeFunction(function, node.Position) is int value)
+            if (InvokeFunction(function) is int value)
             {
                 _values.Push(value);
             }
@@ -244,9 +225,7 @@ public sealed class AstEvaluator : IAstVisitor
         return arguments;
     }
 
-    private int? InvokeFunction(
-        FunctionDeclaration function,
-        SourcePosition callPosition)
+    private int? InvokeFunction(FunctionDeclaration function)
     {
         CallFrame frame = new(function);
         _frames.Push(frame);
@@ -254,25 +233,7 @@ public sealed class AstEvaluator : IAstVisitor
         try
         {
             function.Accept(this);
-
-            if (function.ReturnType == AstType.Void)
-            {
-                return null;
-            }
-
-            if (frame.ReturnValue is int value)
-            {
-                return value;
-            }
-
-            if (function.Name == "main")
-            {
-                return 0;
-            }
-
-            throw new RuntimeError(
-                $"Function '{function.Name}' did not return a value",
-                callPosition);
+            return frame.ReturnValue ?? (function.Name == "main" ? 0 : null);
         }
         finally
         {
