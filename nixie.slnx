@@ -34,4 +34,7 @@
 	<Folder Name="/src/Semantics/">
 		<Project Path="src/Semantics/Semantics.csproj" />
 	</Folder>
+	<Folder Name="/tests/SemanticsTests/">
+		<Project Path="tests/SemanticsTests/SemanticsTests.csproj" />
+	</Folder>
 </Solution>
