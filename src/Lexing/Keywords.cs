@@ -13,6 +13,7 @@ public static class Keywords
         { "else", TokenType.Else },
         { "while", TokenType.While },
         { "for", TokenType.For },
+        { "break", TokenType.Break },
         { "void", TokenType.Void },
         { "return", TokenType.Return },
         { "true", TokenType.True },
