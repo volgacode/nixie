@@ -37,6 +37,39 @@ public class AcceptanceTests
         }
         """;
 
+    private const string Factorial = """
+    int factorial(int n) {
+        if (n == 0) {
+            return 1;
+        }
+        return factorial(n - 1) * n;
+    }
+
+    int main() {
+        printInt(factorial(inputInt()));
+    }
+    """;
+
+    private const string Parity = """
+    int isEven(int n) {
+        if (n == 0) {
+            return 1;
+        }
+        return isOdd(n - 1);
+    }
+
+    int isOdd(int n) {
+        if (n == 0) {
+            return 0;
+        }
+        return isEven(n - 1);
+    }
+
+    int main() {
+        printInt(isEven(inputInt()));
+    }
+    """;
+
     public static TheoryData<string, string> BasicProgramData() => new()
     {
         { "int main() { }", string.Empty },
@@ -311,6 +344,12 @@ public class AcceptanceTests
         { RectSquare, "2\n3\n5\n3\n", "0\n" },
         { RectSquare, "2\n3\n2\n3\n", "0\n" },
         { RectSquare, "0\n0\n4\n4\n", "16\n" },
+        { Factorial, "0\n", "1\n" },
+        { Factorial, "1\n", "1\n" },
+        { Factorial, "5\n", "120\n" },
+        { Parity, "0\n", "1\n" },
+        { Parity, "4\n", "1\n" },
+        { Parity, "5\n", "0\n" },
     };
 
     public static TheoryData<string, int, int, string> ProgramSyntaxErrorData() => new()
@@ -403,12 +442,6 @@ public class AcceptanceTests
         { "int main() { printInt(inputInt()); }", "-\n", 1, 23, "integer", string.Empty },
         { "int main() { printInt(inputInt()); }", "\u0661\u0662\n", 1, 23, "integer", string.Empty },
         { "int main() { printInt(inputInt()); }", "+ 42\n", 1, 23, "integer", string.Empty },
-    };
-
-    public static TheoryData<string, string, int, int, string, string> RecursionErrorData() => new()
-    {
-        { "int f() { return f(); } int main() { f(); }", string.Empty, 1, 18, "recursive", string.Empty },
-        { "int f() { return g(); } int g() { return f(); } int main() { f(); }", string.Empty, 1, 42, "recursive", string.Empty },
     };
 
     public static TheoryData<string, int, int, string> SemanticErrorData() => new()
@@ -654,7 +687,6 @@ public class AcceptanceTests
     [Theory]
     [MemberData(nameof(ArithmeticErrorData))]
     [MemberData(nameof(InputErrorData))]
-    [MemberData(nameof(RecursionErrorData))]
     public void Run_RuntimeError_ReportsPositionAndMessage(
         string source, string input, int line, int column, string messagePart, string expectedOutput)
     {
