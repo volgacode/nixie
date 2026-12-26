@@ -193,6 +193,7 @@ public class Parser(string source)
     {
         Expression expression = ParseMultiplicativeTail(left);
         expression = ParseAdditiveTail(expression);
+        expression = ParseComparisonTail(expression);
 
         Expect(TokenType.Semicolon, "';'");
 
@@ -201,7 +202,34 @@ public class Parser(string source)
 
     private Expression ParseExpression()
     {
-        return ParseAdditiveExpression();
+        return ParseComparisonTail(ParseAdditiveExpression());
+    }
+
+    private Expression ParseComparisonTail(Expression left)
+    {
+        Token op = Peek();
+
+        BinaryOperator? operation = op.Type switch
+        {
+            TokenType.Equal => BinaryOperator.Equal,
+            TokenType.NotEqual => BinaryOperator.NotEqual,
+            TokenType.Less => BinaryOperator.Less,
+            TokenType.LessOrEqual => BinaryOperator.LessOrEqual,
+            TokenType.Greater => BinaryOperator.Greater,
+            TokenType.GreaterOrEqual => BinaryOperator.GreaterOrEqual,
+            _ => null,
+        };
+
+        if (operation is null)
+        {
+            return left;
+        }
+
+        Skip();
+
+        Expression right = ParseAdditiveExpression();
+
+        return new BinaryExpression(left, operation.Value, right, op.Position);
     }
 
     private Expression ParseAdditiveExpression()
