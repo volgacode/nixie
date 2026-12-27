@@ -411,6 +411,8 @@ public class AcceptanceTests
         { "int main() { printInt(2 * * 3); }", 1, 27, "expression" },
         { "int main() { printInt(1); printInt(1 + ); printInt(2); }", 1, 40, "expression" },
         { "int main() { printInt(+1); }", 1, 23, "expression" },
+        { "int main() { bool b = bool(1); }", 1, 23, "expression" },
+        { "int main() { int x = int(true); }", 1, 22, "expression" },
     };
 
     public static TheoryData<string, int, int, string> IntegerLiteralErrorData() => new()
@@ -489,6 +491,38 @@ public class AcceptanceTests
         { "int f() { while (1 < 2) { return 1; } } int main() {}", 1, 5, "return" },
         { "int main() { if (1 < 0) { printInt(missing); } }", 1, 36, "unknown variable" },
         { "int main() { if ((1 < 2) == 1) {} }", 1, 21, "int" },
+    };
+
+    public static TheoryData<string, int, int, string> BooleanTypeErrorData() => new()
+    {
+        { "int main() { bool b = 1; }", 1, 23, "Expected Bool but found Int" },
+        { "int main() { int x = false; }", 1, 22, "Expected Int but found Bool" },
+        { "int main() { bool b = true; b = 0; }", 1, 33, "Expected Bool but found Int" },
+        { "int main() { int x = 0; x = true; }", 1, 29, "Expected Int but found Bool" },
+        { "void f(bool b) {} int main() { f(1); }", 1, 34, "Expected Bool but found Int" },
+        { "void f(int x) {} int main() { f(true); }", 1, 33, "Expected Int but found Bool" },
+        { "int main() { printInt(false); }", 1, 23, "Expected Int but found Bool" },
+        { "bool f() { return 1; } int main() {}", 1, 19, "Expected Bool but found Int" },
+        { "int f() { return true; } int main() {}", 1, 18, "Expected Int but found Bool" },
+        { "bool f() { return; } int main() {}", 1, 12, "return value" },
+        { "bool f(bool b) { if (b) { return true; } } int main() {}", 1, 6, "does not return" },
+        { "bool main() { return true; }", 1, 6, "int main()" },
+    };
+
+    public static TheoryData<string, int, int, string> BooleanOperatorErrorData() => new()
+    {
+        { "int main() { !1; }", 1, 15, "Expected Bool but found Int" },
+        { "int main() { -true; }", 1, 15, "Expected Int but found Bool" },
+        { "int main() { true + 1; }", 1, 14, "Expected Int but found Bool" },
+        { "int main() { 1 < false; }", 1, 18, "Expected Int but found Bool" },
+        { "int main() { true == false; }", 1, 14, "Expected Int but found Bool" },
+        { "int main() { 1 && true; }", 1, 14, "Expected Bool but found Int" },
+        { "int main() { 0 || false; }", 1, 14, "Expected Bool but found Int" },
+        { "int main() { false && 1; }", 1, 23, "Expected Bool but found Int" },
+        { "int main() { true || 0; }", 1, 22, "Expected Bool but found Int" },
+        { "int main() { false && printInt(1); }", 1, 23, "void" },
+        { "int main() { true || missing; }", 1, 22, "unknown variable" },
+        { "int main() { printInt(inputInt());\n    false && !1; }", 2, 15, "Expected Bool but found Int" },
     };
 
     public static TheoryData<string, int, int, string> FunctionCallErrorData() => new()
@@ -775,16 +809,20 @@ public class AcceptanceTests
 
     [Theory]
     [MemberData(nameof(SemanticErrorData))]
+    [MemberData(nameof(BooleanTypeErrorData))]
+    [MemberData(nameof(BooleanOperatorErrorData))]
     [MemberData(nameof(FunctionCallErrorData))]
     [MemberData(nameof(NameResolutionErrorData))]
     [MemberData(nameof(ReturnAndVoidErrorData))]
     [MemberData(nameof(WholeProgramSemanticErrorData))]
-    public void Run_SemanticError_ReportsPositionAndMessage(string source, int line, int column, string messagePart)
+    public void Run_SemanticError_ReportsPositionAndMessage(
+        string source, int line, int column, string messagePart)
     {
         const string input = "7\n8\n";
         using StringReader stdin = new(input);
 
-        InterpreterTestRunner.RunResult result = InterpreterTestRunner.RunSource(source, stdin);
+        InterpreterTestRunner.RunResult result =
+            InterpreterTestRunner.RunSource(source, stdin);
 
         Assert.Equal(1, result.ExitCode);
         Assert.Equal(string.Empty, result.Output);
