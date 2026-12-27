@@ -193,6 +193,8 @@ public class AcceptanceTests
         { BranchOn("2.5 <= 2.5"), "1\n" },
         { BranchOn("2.5 > 2.5"), "0\n" },
         { BranchOn("1.25 >= 1.5"), "0\n" },
+        { BranchOn("1.5 >= 1.5"), "1\n" },
+        { BranchOn("1.5 >= 1.25"), "1\n" },
         { BranchOn("0.0 == -0.0"), "1\n" },
         { BranchOn("0.1 + 0.2 == 0.3"), "0\n" },
         { BranchOn("0.1 + 0.2 != 0.3"), "1\n" },
@@ -595,6 +597,10 @@ public class AcceptanceTests
         { "int main() { for (int i = 0; i < 1; i = x) { int x = 1; } }", 1, 41, "unknown variable" },
         { "int f(int x) { if (x > 0) { return x; } } int main() {}", 1, 5, "return" },
         { "int f() { while (1 < 2) { return 1; } } int main() {}", 1, 5, "return" },
+        { "int f(bool b) { if (b) { return 1; } else {} } int main() {}", 1, 5, "does not return" },
+        { "int f(bool b) { if (b) {} else { return 1; } } int main() {}", 1, 5, "does not return" },
+        { "int f(bool b) { if (b) {} else {} } int main() {}", 1, 5, "does not return" },
+        { "int f() { for (int i = 0; true; i = i + 1) { return i; } } int main() {}", 1, 5, "does not return" },
         { "int main() { if (1 < 0) { printInt(missing); } }", 1, 36, "unknown variable" },
         { "int main() { if ((1 < 2) == 1) {} }", 1, 21, "int" },
     };
@@ -840,10 +846,50 @@ public class AcceptanceTests
         { "int main() { if (2 > 2) { printInt(1); } else { printInt(0); } }", "0\n" },
         { "int main() { if (2 <= 2) { printInt(1); } }", "1\n" },
         { "int main() { if (2 >= 2) { printInt(1); } }", "1\n" },
+        { BranchOn("2 >= 3"), "0\n" },
+        { BranchOn("3 >= 2"), "1\n" },
         { "int main() { if (1 + 2 * 3 == 7) { printInt(1); } }", "1\n" },
         { "int main() { if (3 != 3) { printInt(1 / 0); } else { printInt(0); } }", "0\n" },
         { "int f(int x) { if (x > 0) { return x; } else { return -x; } } int main() { printInt(f(-3)); }", "3\n" },
         { "int main() { 1 < 2; printInt(7); }", "7\n" },
+        {
+            """
+            int f(bool b) {
+                if (b) {
+                    return 1;
+                }
+                return 2;
+            }
+
+            int main() {
+                printInt(f(true));
+                printInt(f(false));
+            }
+            """,
+            "1\n2\n"
+        },
+        {
+            """
+            int f(int x) {
+                if (x < 0) {
+                    return -1;
+                } else {
+                    if (x == 0) {
+                        return 0;
+                    } else {
+                        return 1;
+                    }
+                }
+            }
+
+            int main() {
+                printInt(f(-5));
+                printInt(f(0));
+                printInt(f(5));
+            }
+            """,
+            "-1\n0\n1\n"
+        },
     };
 
     public static TheoryData<string, string> WhileStatementData() => new()
