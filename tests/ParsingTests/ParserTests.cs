@@ -120,6 +120,12 @@ public class ParserTests
         },
     };
 
+    public static TheoryData<string, BinaryOperator> LogicalExpressionTreeData() => new()
+    {
+        { "true && false && true", BinaryOperator.And },
+        { "true || false || true", BinaryOperator.Or },
+    };
+
     public static TheoryData<string, int, int, string> InvalidSyntaxData() => new()
     {
         { "int main() { void x = 1; }", 1, 14, "Expected expression but found 'void'" },
@@ -426,6 +432,30 @@ public class ParserTests
         Assert.Equal(3, Assert.IsType<IntegerLiteral>(left.Right).Value);
         Assert.Equal(2, Assert.IsType<IntegerLiteral>(right.Left).Value);
         Assert.Equal(4, Assert.IsType<IntegerLiteral>(right.Right).Value);
+    }
+
+    [Theory]
+    [MemberData(nameof(LogicalExpressionTreeData))]
+    public void ParseProgram_LogicalExpressionTree_IsLeftAssociative(
+    string expression, BinaryOperator expectedOperator)
+    {
+        Parser parser = new($"int main() {{ {expression}; }}");
+
+        ProgramNode program = parser.ParseProgram();
+
+        FunctionDeclaration main = Assert.Single(program.Declarations);
+        ExpressionStatement statement =
+            Assert.IsType<ExpressionStatement>(Assert.Single(main.Body.Statements));
+
+        BinaryExpression root = Assert.IsType<BinaryExpression>(statement.Expression);
+        BinaryExpression left = Assert.IsType<BinaryExpression>(root.Left);
+
+        Assert.Equal(expectedOperator, root.Operator);
+        Assert.Equal(expectedOperator, left.Operator);
+
+        Assert.True(Assert.IsType<BooleanLiteral>(left.Left).Value);
+        Assert.False(Assert.IsType<BooleanLiteral>(left.Right).Value);
+        Assert.True(Assert.IsType<BooleanLiteral>(root.Right).Value);
     }
 
     [Theory]

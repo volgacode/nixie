@@ -122,6 +122,38 @@ public partial class AcceptanceTests
             """,
             "1\n0\n2\n0\n"
         },
+        {
+            """
+            int main() {
+                int i = 0;
+                while (i < 3) {
+                    while (i < 3) {
+                        i = i + 1;
+                        break;
+                    }
+                    printInt(i);
+                    break;
+                }
+                printInt(7);
+            }
+            """,
+            "1\n7\n"
+        },
+        {
+            """
+            int main() {
+                for (int i = 0; i < 2; i = i / 0) {
+                    for (int j = 0; j < 2; j = j / 0) {
+                        printInt(j);
+                        break;
+                    }
+                    printInt(7);
+                    break;
+                }
+            }
+            """,
+            "0\n7\n"
+        },
     };
 
     public static TheoryData<string, string, string, string> ShortCircuitData() => new()
