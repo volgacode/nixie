@@ -93,6 +93,11 @@ public sealed class AstEvaluator : IAstVisitor
         _values.Push(node.Value);
     }
 
+    public void Visit(BooleanLiteral node)
+    {
+        _values.Push(node.Value ? 1 : 0);
+    }
+
     public void Visit(VariableExpression node)
     {
         _values.Push(CurrentFrame.Locals[node.Target!]);
@@ -107,6 +112,7 @@ public sealed class AstEvaluator : IAstVisitor
         int result = node.Operator switch
         {
             UnaryOperator.Negate => -operand,
+            UnaryOperator.Not => operand == 0 ? 1 : 0,
 
             _ => throw new InvalidOperationException(
                 $"Unexpected unary operator '{node.Operator}'"),
@@ -117,11 +123,21 @@ public sealed class AstEvaluator : IAstVisitor
 
     public void Visit(BinaryExpression node)
     {
-        node.Left.Accept(this);
-        node.Right.Accept(this);
+        int left = EvaluateValue(node.Left);
 
-        int right = _values.Pop();
-        int left = _values.Pop();
+        if (node.Operator == BinaryOperator.And)
+        {
+            _values.Push(left == 0 ? 0 : EvaluateValue(node.Right));
+            return;
+        }
+
+        if (node.Operator == BinaryOperator.Or)
+        {
+            _values.Push(left != 0 ? 1 : EvaluateValue(node.Right));
+            return;
+        }
+
+        int right = EvaluateValue(node.Right);
 
         int result = node.Operator switch
         {

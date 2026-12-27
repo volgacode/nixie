@@ -38,37 +38,58 @@ public class AcceptanceTests
         """;
 
     private const string Factorial = """
-    int factorial(int n) {
-        if (n == 0) {
-            return 1;
+        int factorial(int n) {
+            if (n == 0) {
+                return 1;
+            }
+            return factorial(n - 1) * n;
         }
-        return factorial(n - 1) * n;
-    }
 
-    int main() {
-        printInt(factorial(inputInt()));
-    }
-    """;
+        int main() {
+            printInt(factorial(inputInt()));
+        }
+        """;
 
     private const string Parity = """
-    int isEven(int n) {
-        if (n == 0) {
-            return 1;
+        int isEven(int n) {
+            if (n == 0) {
+                return 1;
+            }
+            return isOdd(n - 1);
         }
-        return isOdd(n - 1);
-    }
 
-    int isOdd(int n) {
-        if (n == 0) {
-            return 0;
+        int isOdd(int n) {
+            if (n == 0) {
+                return 0;
+            }
+            return isEven(n - 1);
         }
-        return isEven(n - 1);
-    }
 
-    int main() {
-        printInt(isEven(inputInt()));
-    }
-    """;
+        int main() {
+            printInt(isEven(inputInt()));
+        }
+        """;
+
+    private const string IsLeapYear = """
+        bool divides(int year, int divisor) {
+            return year / divisor * divisor == year;
+        }
+
+        bool isLeapYear(int year) {
+            bool by4 = divides(year, 4);
+            bool by100 = divides(year, 100);
+            bool by400 = divides(year, 400);
+            return by4 && !by100 || by400;
+        }
+
+        int main() {
+            if (isLeapYear(inputInt())) {
+                printInt(1);
+            } else {
+                printInt(0);
+            }
+        }
+        """;
 
     public static TheoryData<string, string> BasicProgramData() => new()
     {
@@ -350,6 +371,10 @@ public class AcceptanceTests
         { Parity, "0\n", "1\n" },
         { Parity, "4\n", "1\n" },
         { Parity, "5\n", "0\n" },
+        { IsLeapYear, "2024\n", "1\n" },
+        { IsLeapYear, "2025\n", "0\n" },
+        { IsLeapYear, "1900\n", "0\n" },
+        { IsLeapYear, "2000\n", "1\n" },
     };
 
     public static TheoryData<string, int, int, string> ProgramSyntaxErrorData() => new()
@@ -386,7 +411,8 @@ public class AcceptanceTests
         { "int main() { printInt(2 * * 3); }", 1, 27, "expression" },
         { "int main() { printInt(1); printInt(1 + ); printInt(2); }", 1, 40, "expression" },
         { "int main() { printInt(+1); }", 1, 23, "expression" },
-        { "int main() { true; }", 1, 14, "expression" },
+        { "int main() { bool b = bool(1); }", 1, 23, "expression" },
+        { "int main() { int x = int(true); }", 1, 22, "expression" },
     };
 
     public static TheoryData<string, int, int, string> IntegerLiteralErrorData() => new()
@@ -465,6 +491,38 @@ public class AcceptanceTests
         { "int f() { while (1 < 2) { return 1; } } int main() {}", 1, 5, "return" },
         { "int main() { if (1 < 0) { printInt(missing); } }", 1, 36, "unknown variable" },
         { "int main() { if ((1 < 2) == 1) {} }", 1, 21, "int" },
+    };
+
+    public static TheoryData<string, int, int, string> BooleanTypeErrorData() => new()
+    {
+        { "int main() { bool b = 1; }", 1, 23, "Expected Bool but found Int" },
+        { "int main() { int x = false; }", 1, 22, "Expected Int but found Bool" },
+        { "int main() { bool b = true; b = 0; }", 1, 33, "Expected Bool but found Int" },
+        { "int main() { int x = 0; x = true; }", 1, 29, "Expected Int but found Bool" },
+        { "void f(bool b) {} int main() { f(1); }", 1, 34, "Expected Bool but found Int" },
+        { "void f(int x) {} int main() { f(true); }", 1, 33, "Expected Int but found Bool" },
+        { "int main() { printInt(false); }", 1, 23, "Expected Int but found Bool" },
+        { "bool f() { return 1; } int main() {}", 1, 19, "Expected Bool but found Int" },
+        { "int f() { return true; } int main() {}", 1, 18, "Expected Int but found Bool" },
+        { "bool f() { return; } int main() {}", 1, 12, "return value" },
+        { "bool f(bool b) { if (b) { return true; } } int main() {}", 1, 6, "does not return" },
+        { "bool main() { return true; }", 1, 6, "int main()" },
+    };
+
+    public static TheoryData<string, int, int, string> BooleanOperatorErrorData() => new()
+    {
+        { "int main() { !1; }", 1, 15, "Expected Bool but found Int" },
+        { "int main() { -true; }", 1, 15, "Expected Int but found Bool" },
+        { "int main() { true + 1; }", 1, 14, "Expected Int but found Bool" },
+        { "int main() { 1 < false; }", 1, 18, "Expected Int but found Bool" },
+        { "int main() { true == false; }", 1, 14, "Expected Int but found Bool" },
+        { "int main() { 1 && true; }", 1, 14, "Expected Bool but found Int" },
+        { "int main() { 0 || false; }", 1, 14, "Expected Bool but found Int" },
+        { "int main() { false && 1; }", 1, 23, "Expected Bool but found Int" },
+        { "int main() { true || 0; }", 1, 22, "Expected Bool but found Int" },
+        { "int main() { false && printInt(1); }", 1, 23, "void" },
+        { "int main() { true || missing; }", 1, 22, "unknown variable" },
+        { "int main() { printInt(inputInt());\n    false && !1; }", 2, 15, "Expected Bool but found Int" },
     };
 
     public static TheoryData<string, int, int, string> FunctionCallErrorData() => new()
@@ -585,6 +643,33 @@ public class AcceptanceTests
         { "int main() { printInt(4); return 2; }", "4\n" },
     };
 
+    public static TheoryData<string, string> BooleanData() => new()
+    {
+        { "int main() { true; false; }", string.Empty },
+        { "int main() { bool b = false; b = !b; if (b) { printInt(7); } }", "7\n" },
+        { "bool invert(bool b) { return !b; } int main() { if (invert(false)) { printInt(8); } }", "8\n" },
+        { "int main() { bool run = true; while (run) { printInt(9); run = false; } }", "9\n" },
+        { BranchOn("true"), "1\n" },
+        { BranchOn("false"), "0\n" },
+        { BranchOn("!true"), "0\n" },
+        { BranchOn("!false"), "1\n" },
+        { BranchOn("!!true"), "1\n" },
+        { BranchOn("false && false"), "0\n" },
+        { BranchOn("false && true"), "0\n" },
+        { BranchOn("true && false"), "0\n" },
+        { BranchOn("true && true"), "1\n" },
+        { BranchOn("false || false"), "0\n" },
+        { BranchOn("false || true"), "1\n" },
+        { BranchOn("true || false"), "1\n" },
+        { BranchOn("true || true"), "1\n" },
+        { BranchOn("!false && false"), "0\n" },
+        { BranchOn("true || false && false"), "1\n" },
+        { BranchOn("(true || false) && false"), "0\n" },
+        { BranchOn("1 < 2 && 3 > 4 || !(5 == 6)"), "1\n" },
+        { BranchOn("false && 1 / 0 == 0"), "0\n" },
+        { BranchOn("true || 1 / 0 == 0"), "1\n" },
+    };
+
     public static TheoryData<string, string> IfStatementData() => new()
     {
         { "int main() { if (1 < 2) { printInt(1); } }", "1\n" },
@@ -638,6 +723,14 @@ public class AcceptanceTests
         },
     };
 
+    public static TheoryData<string, string, string, string> ShortCircuitData() => new()
+    {
+        { BranchOn("inputInt() > 0 && inputInt() < 0"), "0\n-2\n7\n", "0\n", "-2\n7\n" },
+        { BranchOn("inputInt() > 0 && inputInt() < 0"), "1\n-2\n7\n", "1\n", "7\n" },
+        { BranchOn("inputInt() > 0 || inputInt() < 0"), "1\n-2\n7\n", "1\n", "-2\n7\n" },
+        { BranchOn("inputInt() > 0 || inputInt() < 0"), "0\n-2\n7\n", "1\n", "7\n" },
+    };
+
     [Theory]
     [MemberData(nameof(BasicProgramData))]
     [MemberData(nameof(ArithmeticData))]
@@ -647,6 +740,7 @@ public class AcceptanceTests
     [MemberData(nameof(ReturnData))]
     [MemberData(nameof(ExitCodeData))]
     [MemberData(nameof(MultiLineSourceData))]
+    [MemberData(nameof(BooleanData))]
     [MemberData(nameof(IfStatementData))]
     [MemberData(nameof(WhileStatementData))]
     [MemberData(nameof(ForStatementData))]
@@ -715,16 +809,20 @@ public class AcceptanceTests
 
     [Theory]
     [MemberData(nameof(SemanticErrorData))]
+    [MemberData(nameof(BooleanTypeErrorData))]
+    [MemberData(nameof(BooleanOperatorErrorData))]
     [MemberData(nameof(FunctionCallErrorData))]
     [MemberData(nameof(NameResolutionErrorData))]
     [MemberData(nameof(ReturnAndVoidErrorData))]
     [MemberData(nameof(WholeProgramSemanticErrorData))]
-    public void Run_SemanticError_ReportsPositionAndMessage(string source, int line, int column, string messagePart)
+    public void Run_SemanticError_ReportsPositionAndMessage(
+        string source, int line, int column, string messagePart)
     {
         const string input = "7\n8\n";
         using StringReader stdin = new(input);
 
-        InterpreterTestRunner.RunResult result = InterpreterTestRunner.RunSource(source, stdin);
+        InterpreterTestRunner.RunResult result =
+            InterpreterTestRunner.RunSource(source, stdin);
 
         Assert.Equal(1, result.ExitCode);
         Assert.Equal(string.Empty, result.Output);
@@ -734,6 +832,7 @@ public class AcceptanceTests
 
     [Theory]
     [MemberData(nameof(ReadConsumptionData))]
+    [MemberData(nameof(ShortCircuitData))]
     public void Run_Read_ConsumesOneLinePerCall(string source, string input, string expectedOutput, string expectedRemainingInput)
     {
         using StringReader stdin = new(input);
@@ -767,6 +866,11 @@ public class AcceptanceTests
         Assert.Equal(expectedOutput, result.Output);
         AssertDiagnostic(result, line, column, expectedErrorKind, messagePart);
         Assert.Equal(expectedRemainingInput, stdin.ReadToEnd());
+    }
+
+    private static string BranchOn(string condition)
+    {
+        return $"int main() {{ if ({condition}) {{ printInt(1); }} else {{ printInt(0); }} }}";
     }
 
     private static void AssertDiagnostic(

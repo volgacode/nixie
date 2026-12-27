@@ -23,7 +23,7 @@ public class Parser(string source)
         Token start = Peek();
         List<FunctionDeclaration> declarations = [ParseFunctionDeclaration()];
 
-        while (Check(TokenType.Int) || Check(TokenType.Void))
+        while (CheckDataType() || Check(TokenType.Void))
         {
             declarations.Add(ParseFunctionDeclaration());
         }
@@ -35,9 +35,12 @@ public class Parser(string source)
 
     private AstType ParseDataType()
     {
-        Expect(TokenType.Int, "'int'");
+        if (!CheckDataType())
+        {
+            throw UnexpectedToken("'int' or 'bool'");
+        }
 
-        return AstType.Int;
+        return Advance().Type == TokenType.Int ? AstType.Int : AstType.Bool;
     }
 
     private AstType ParseReturnType()
@@ -48,9 +51,9 @@ public class Parser(string source)
             return AstType.Void;
         }
 
-        if (!Check(TokenType.Int))
+        if (!CheckDataType())
         {
-            throw UnexpectedToken("'int' or 'void'");
+            throw UnexpectedToken("'int', 'bool' or 'void'");
         }
 
         return ParseDataType();
@@ -120,7 +123,7 @@ public class Parser(string source)
         return Peek().Type switch
         {
             TokenType.LBrace => ParseBlock(),
-            TokenType.Int => new DeclarationStatement(ParseVariableDeclaration()),
+            TokenType.Int or TokenType.Bool => new DeclarationStatement(ParseVariableDeclaration()),
             TokenType.If => ParseIfStatement(),
             TokenType.While => ParseWhileStatement(),
             TokenType.For => ParseForStatement(),
@@ -254,6 +257,8 @@ public class Parser(string source)
         Expression expression = ParseMultiplicativeTail(left);
         expression = ParseAdditiveTail(expression);
         expression = ParseComparisonTail(expression);
+        expression = ParseLogicalAndTail(expression);
+        expression = ParseLogicalOrTail(expression);
 
         Expect(TokenType.Semicolon, "';'");
 
@@ -261,6 +266,44 @@ public class Parser(string source)
     }
 
     private Expression ParseExpression()
+    {
+        return ParseLogicalOrTail(ParseLogicalAndExpression());
+    }
+
+    private Expression ParseLogicalOrTail(Expression left)
+    {
+        while (Check(TokenType.Or))
+        {
+            Token op = Advance();
+            Expression right = ParseLogicalAndExpression();
+
+            left = new BinaryExpression(
+                left, BinaryOperator.Or, right, op.Position);
+        }
+
+        return left;
+    }
+
+    private Expression ParseLogicalAndExpression()
+    {
+        return ParseLogicalAndTail(ParseComparisonExpression());
+    }
+
+    private Expression ParseLogicalAndTail(Expression left)
+    {
+        while (Check(TokenType.And))
+        {
+            Token op = Advance();
+            Expression right = ParseComparisonExpression();
+
+            left = new BinaryExpression(
+                left, BinaryOperator.And, right, op.Position);
+        }
+
+        return left;
+    }
+
+    private Expression ParseComparisonExpression()
     {
         return ParseComparisonTail(ParseAdditiveExpression());
     }
@@ -349,19 +392,29 @@ public class Parser(string source)
 
     private Expression ParseNonIdentifierUnaryExpression()
     {
-        if (Check(TokenType.Minus))
+        if (Peek().Type is TokenType.Minus or TokenType.Not)
         {
-            Token minus = Advance();
+            Token op = Advance();
+
+            UnaryOperator operation = op.Type == TokenType.Minus
+                ? UnaryOperator.Negate
+                : UnaryOperator.Not;
 
             return new UnaryExpression(
-                UnaryOperator.Negate,
-                ParseUnaryExpression(),
-                minus.Position);
+                operation, ParseUnaryExpression(), op.Position);
+        }
+
+        if (Peek().Type is TokenType.True or TokenType.False)
+        {
+            Token literal = Advance();
+
+            return new BooleanLiteral(
+                literal.Type == TokenType.True, literal.Position);
         }
 
         if (Check(TokenType.Number))
         {
-            return ParseLiteral();
+            return ParseIntegerLiteral();
         }
 
         if (Check(TokenType.LParen))
@@ -378,7 +431,7 @@ public class Parser(string source)
         throw UnexpectedToken("expression");
     }
 
-    private IntegerLiteral ParseLiteral()
+    private IntegerLiteral ParseIntegerLiteral()
     {
         Token number = Advance();
 
@@ -510,5 +563,10 @@ public class Parser(string source)
     private static string Describe(Token token)
     {
         return token.Type == TokenType.Eof ? "end of file" : $"'{token.Lexeme}'";
+    }
+
+    private bool CheckDataType()
+    {
+        return Peek().Type is TokenType.Int or TokenType.Bool;
     }
 }

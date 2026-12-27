@@ -65,28 +65,46 @@ internal sealed class TypeCheckingPass : AbstractPass
     public override void Visit(UnaryExpression node)
     {
         base.Visit(node);
-        RequireType(node.Operand, AstType.Int);
-        node.ResultType = AstType.Int;
+
+        AstType type = node.Operator switch
+        {
+            UnaryOperator.Negate => AstType.Int,
+            UnaryOperator.Not => AstType.Bool,
+
+            _ => throw new InvalidOperationException(
+                $"Unexpected unary operator '{node.Operator}'"),
+        };
+
+        RequireType(node.Operand, type);
+        node.ResultType = type;
     }
 
     public override void Visit(BinaryExpression node)
     {
         base.Visit(node);
-        RequireType(node.Left, AstType.Int);
-        RequireType(node.Right, AstType.Int);
 
-        node.ResultType = node.Operator switch
+        (AstType operandType, AstType resultType) = node.Operator switch
         {
             BinaryOperator.Add or BinaryOperator.Subtract
-                or BinaryOperator.Multiply or BinaryOperator.Divide => AstType.Int,
+                or BinaryOperator.Multiply or BinaryOperator.Divide
+                => (AstType.Int, AstType.Int),
 
             BinaryOperator.Equal or BinaryOperator.NotEqual
                 or BinaryOperator.Less or BinaryOperator.LessOrEqual
-                or BinaryOperator.Greater or BinaryOperator.GreaterOrEqual => AstType.Bool,
+                or BinaryOperator.Greater or BinaryOperator.GreaterOrEqual
+                => (AstType.Int, AstType.Bool),
+
+            BinaryOperator.And or BinaryOperator.Or
+                => (AstType.Bool, AstType.Bool),
 
             _ => throw new InvalidOperationException(
                 $"Unexpected binary operator '{node.Operator}'"),
         };
+
+        RequireType(node.Left, operandType);
+        RequireType(node.Right, operandType);
+
+        node.ResultType = resultType;
     }
 
     public override void Visit(CallExpression node)
@@ -125,6 +143,11 @@ internal sealed class TypeCheckingPass : AbstractPass
     {
         base.Visit(node);
         RequireType(node.Condition, AstType.Bool);
+    }
+
+    public override void Visit(BooleanLiteral node)
+    {
+        node.ResultType = AstType.Bool;
     }
 
     private static void RequireType(Expression expression, AstType expected)

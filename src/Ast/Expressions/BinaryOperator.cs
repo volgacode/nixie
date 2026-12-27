@@ -12,4 +12,6 @@ public enum BinaryOperator
     LessOrEqual,
     Greater,
     GreaterOrEqual,
+    And,
+    Or,
 }
