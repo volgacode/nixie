@@ -28,15 +28,8 @@ internal sealed class ControlFlowPass : AbstractPass
     {
         base.Visit(node);
 
-        foreach (Statement statement in node.Statements)
-        {
-            if (statement.MayBreak || statement.AlwaysReturns)
-            {
-                node.MayBreak = statement.MayBreak;
-                node.AlwaysReturns = statement.AlwaysReturns;
-                break;
-            }
-        }
+        node.AlwaysReturns = _loopDepth == 0
+            && node.Statements.Any(static statement => statement.AlwaysReturns);
     }
 
     public override void Visit(IfStatement node)
@@ -45,9 +38,6 @@ internal sealed class ControlFlowPass : AbstractPass
 
         node.AlwaysReturns =
             node.ThenBlock.AlwaysReturns && node.ElseBlock?.AlwaysReturns == true;
-
-        node.MayBreak =
-            node.ThenBlock.MayBreak || node.ElseBlock?.MayBreak == true;
     }
 
     public override void Visit(WhileStatement node)
@@ -72,8 +62,6 @@ internal sealed class ControlFlowPass : AbstractPass
                 "A break statement requires a loop",
                 node.Position);
         }
-
-        node.MayBreak = true;
     }
 
     public override void Visit(ReturnStatement node)
