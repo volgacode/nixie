@@ -186,7 +186,7 @@ public class Lexer(string source)
 
         if (Peek() != '.' || !char.IsAsciiDigit(Peek(1)))
         {
-            return MakeToken(TokenType.Number);
+            return MakeToken(TokenType.IntegerLiteral);
         }
 
         Advance();

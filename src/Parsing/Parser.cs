@@ -432,7 +432,7 @@ public class Parser(string source)
             return ParseFloatLiteral();
         }
 
-        if (Check(TokenType.Number))
+        if (Check(TokenType.IntegerLiteral))
         {
             return ParseIntegerLiteral();
         }
