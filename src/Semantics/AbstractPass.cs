@@ -66,6 +66,10 @@ internal abstract class AbstractPass : IAstVisitor
     {
     }
 
+    public virtual void Visit(BooleanLiteral node)
+    {
+    }
+
     public virtual void Visit(VariableExpression node)
     {
     }
