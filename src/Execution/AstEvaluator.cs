@@ -205,9 +205,9 @@ public sealed class AstEvaluator : IAstVisitor
     }
 
     private void ExecuteLoop(
-    Expression condition,
-    BlockStatement body,
-    AssignmentStatement? step)
+        Expression condition,
+        BlockStatement body,
+        AssignmentStatement? step)
     {
         while (EvaluateValue(condition).AsBool)
         {
@@ -412,7 +412,7 @@ public sealed class AstEvaluator : IAstVisitor
     }
 
     private static RuntimeValue EvaluateFloat(
-    BinaryExpression node, double left, double right)
+        BinaryExpression node, double left, double right)
     {
         if (node.Operator == BinaryOperator.Divide && right == 0)
         {

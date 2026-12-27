@@ -41,6 +41,19 @@ public class SemanticAnalyzerTests
         { "x <= 2", AstType.Bool },
         { "x > 2", AstType.Bool },
         { "x >= 2", AstType.Bool },
+        { "1.5", AstType.Float },
+        { "-1.5", AstType.Float },
+        { "1.5 + 2.0", AstType.Float },
+        { "1.5 < 2.0", AstType.Bool },
+        { "true", AstType.Bool },
+        { "!false", AstType.Bool },
+        { "true && false", AstType.Bool },
+        { "true || false", AstType.Bool },
+        { "7 % 3", AstType.Int },
+        { "toFloat(1)", AstType.Float },
+        { "toInt(1.5)", AstType.Int },
+        { "inputFloat()", AstType.Float },
+        { "printFloat(1.5)", AstType.Void },
     };
 
     public static TheoryData<string, bool> AlwaysReturnsData() => new()
