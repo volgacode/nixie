@@ -109,6 +109,24 @@ internal sealed class TypeCheckingPass : AbstractPass
         node.ResultType = function.ReturnType;
     }
 
+    public override void Visit(IfStatement node)
+    {
+        base.Visit(node);
+        RequireType(node.Condition, AstType.Bool);
+    }
+
+    public override void Visit(WhileStatement node)
+    {
+        base.Visit(node);
+        RequireType(node.Condition, AstType.Bool);
+    }
+
+    public override void Visit(ForStatement node)
+    {
+        base.Visit(node);
+        RequireType(node.Condition, AstType.Bool);
+    }
+
     private static void RequireType(Expression expression, AstType expected)
     {
         if (expression.ResultType == AstType.Void)

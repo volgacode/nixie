@@ -369,6 +369,9 @@ public class AcceptanceTests
         { "int main() { int x = 1; int y = 2; x = y = 3; }", 1, 42, ";" },
         { "int x = 1; int main() {}", 1, 7, "(" },
         { "int main() { return 0; int x; }", 1, 29, "=" },
+        { "int main() { if (1 < 2) return 0; }", 1, 25, "{" },
+        { "int main() { while (1 < 2) { break } }", 1, 36, ";" },
+        { "int main() { for (int i = 0; i < 1; i = i + 1;) {} }", 1, 46, ")" },
     };
 
     public static TheoryData<string, int, int, string> ExpressionSyntaxErrorData() => new()
@@ -384,7 +387,6 @@ public class AcceptanceTests
         { "int main() { printInt(1); printInt(1 + ); printInt(2); }", 1, 40, "expression" },
         { "int main() { printInt(+1); }", 1, 23, "expression" },
         { "int main() { true; }", 1, 14, "expression" },
-        { "int main() { if (1) { } }", 1, 14, "expression" },
     };
 
     public static TheoryData<string, int, int, string> IntegerLiteralErrorData() => new()
@@ -452,6 +454,17 @@ public class AcceptanceTests
         { "int main() { printInt(inputInt()); }\nint main() {}", 2, 5, "duplicate" },
         { "int f() { return 1; } int f(int x) { return x; } int main() { f(); }", 1, 27, "duplicate" },
         { "int main() { printInt(inputInt()); }\nint abs(int x) { return x; }", 2, 5, "duplicate" },
+        { "int main() { if (1) { } }", 1, 18, "bool" },
+        { "int main() { while (0) {} }", 1, 21, "bool" },
+        { "int main() { for (int i = 0; i; i = i + 1) {} }", 1, 30, "bool" },
+        { "int main() { break; }", 1, 14, "break" },
+        { "int main() { return 0; break; }", 1, 24, "break" },
+        { "int main() { for (int i = 0; i < 1; i = i + 1) {} i = 2; }", 1, 51, "unknown variable" },
+        { "int main() { for (int i = 0; i < 1; i = x) { int x = 1; } }", 1, 41, "unknown variable" },
+        { "int f(int x) { if (x > 0) { return x; } } int main() {}", 1, 5, "return" },
+        { "int f() { while (1 < 2) { return 1; } } int main() {}", 1, 5, "return" },
+        { "int main() { if (1 < 0) { printInt(missing); } }", 1, 36, "unknown variable" },
+        { "int main() { if ((1 < 2) == 1) {} }", 1, 21, "int" },
     };
 
     public static TheoryData<string, int, int, string> FunctionCallErrorData() => new()
@@ -582,6 +595,8 @@ public class AcceptanceTests
         { "int main() { if (2 >= 2) { printInt(1); } }", "1\n" },
         { "int main() { if (1 + 2 * 3 == 7) { printInt(1); } }", "1\n" },
         { "int main() { if (3 != 3) { printInt(1 / 0); } else { printInt(0); } }", "0\n" },
+        { "int f(int x) { if (x > 0) { return x; } else { return -x; } } int main() { printInt(f(-3)); }", "3\n" },
+        { "int main() { 1 < 2; printInt(7); }", "7\n" },
     };
 
     public static TheoryData<string, string> WhileStatementData() => new()

@@ -16,6 +16,14 @@ public interface IAstVisitor
 
     void Visit(BlockStatement node);
 
+    void Visit(IfStatement node);
+
+    void Visit(WhileStatement node);
+
+    void Visit(ForStatement node);
+
+    void Visit(BreakStatement node);
+
     void Visit(DeclarationStatement node);
 
     void Visit(AssignmentStatement node);

@@ -121,10 +121,70 @@ public class Parser(string source)
         {
             TokenType.LBrace => ParseBlock(),
             TokenType.Int => new DeclarationStatement(ParseVariableDeclaration()),
+            TokenType.If => ParseIfStatement(),
+            TokenType.While => ParseWhileStatement(),
+            TokenType.For => ParseForStatement(),
+            TokenType.Break => ParseBreakStatement(),
             TokenType.Return => ParseReturnStatement(),
             TokenType.Identifier => ParseIdentifierStatement(),
             _ => ParseNonIdentifierExpressionStatement(),
         };
+    }
+
+    private IfStatement ParseIfStatement()
+    {
+        Token start = Advance();
+        Expression condition = ParseCondition();
+        BlockStatement thenBlock = ParseBlock();
+        BlockStatement? elseBlock = null;
+
+        if (Check(TokenType.Else))
+        {
+            Skip();
+            elseBlock = ParseBlock();
+        }
+
+        return new IfStatement(condition, thenBlock, elseBlock, start.Position);
+    }
+
+    private WhileStatement ParseWhileStatement()
+    {
+        Token start = Advance();
+        Expression condition = ParseCondition();
+        return new WhileStatement(condition, ParseBlock(), start.Position);
+    }
+
+    private Expression ParseCondition()
+    {
+        Expect(TokenType.LParen, "'('");
+        Expression condition = ParseExpression();
+        Expect(TokenType.RParen, "')'");
+        return condition;
+    }
+
+    private ForStatement ParseForStatement()
+    {
+        Token start = Advance();
+        Expect(TokenType.LParen, "'('");
+
+        VariableDeclaration initializer = ParseVariableDeclaration();
+        Expression condition = ParseExpression();
+
+        Expect(TokenType.Semicolon, "';'");
+
+        AssignmentStatement step = ParseAssignmentSuffix(ExpectIdentifier());
+
+        Expect(TokenType.RParen, "')'");
+
+        return new ForStatement(
+            initializer, condition, step, ParseBlock(), start.Position);
+    }
+
+    private BreakStatement ParseBreakStatement()
+    {
+        Token start = Advance();
+        Expect(TokenType.Semicolon, "';'");
+        return new BreakStatement(start.Position);
     }
 
     private Statement ParseIdentifierStatement()
@@ -133,7 +193,9 @@ public class Parser(string source)
 
         if (Check(TokenType.Assign))
         {
-            return ParseAssignmentSuffix(identifier);
+            AssignmentStatement assignment = ParseAssignmentSuffix(identifier);
+            Expect(TokenType.Semicolon, "';'");
+            return assignment;
         }
 
         Expression expression = ParseIdentifierSuffix(identifier);
@@ -171,8 +233,6 @@ public class Parser(string source)
         Expect(TokenType.Assign, "'='");
 
         Expression value = ParseExpression();
-
-        Expect(TokenType.Semicolon, "';'");
 
         return new AssignmentStatement(
             identifier.Lexeme, value, identifier.Position);
