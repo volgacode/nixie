@@ -91,6 +91,28 @@ public class AcceptanceTests
         }
         """;
 
+    private const string Average = """
+        float average(float sum, int count) {
+            return sum / toFloat(count);
+        }
+
+        int main() {
+            int count = inputInt();
+            if (count <= 0) {
+                return 0;
+            }
+
+            float sum = 0.0;
+            for (int i = 0; i < count; i = i + 1) {
+                sum = sum + inputFloat();
+            }
+
+            float result = average(sum, count);
+            printFloat(result);
+            printInt(toInt(result));
+        }
+        """;
+
     public static TheoryData<string, string> BasicProgramData() => new()
     {
         { "int main() { }", string.Empty },
@@ -138,6 +160,50 @@ public class AcceptanceTests
         { "int main() { printInt(-(2 + 3)); }", "-5\n" },
         { "int main() { printInt(-2147483647 / 1); }", "-2147483647\n" },
         { "int main() { printInt(-2147483647 / -1); }", "2147483647\n" },
+    };
+
+    public static TheoryData<string, string> FloatArithmeticData() => new()
+    {
+        { "int main() { printFloat(0.0); }", "0\n" },
+        { "int main() { printFloat(12.50); }", "12.5\n" },
+        { "int main() { printFloat(-1.25); }", "-1.25\n" },
+        { "int main() { printFloat(5.5 - 2.25); }", "3.25\n" },
+        { "int main() { printFloat(1.5 + 2.0 * 0.5); }", "2.5\n" },
+        { "int main() { printFloat((1.5 + 2.0) * 0.5); }", "1.75\n" },
+        { "int main() { printInt(7 / 2); printFloat(7.0 / 2.0); }", "3\n3.5\n" },
+        { "int main() { float x = 1.25; x = -x * 2.0; printFloat(x); }", "-2.5\n" },
+        { "int main() { printFloat(16777216.0 + 1.0); }", "16777217\n" },
+    };
+
+    public static TheoryData<string, string> FloatComparisonData() => new()
+    {
+        { BranchOn("0.25 + 0.5 == 0.75"), "1\n" },
+        { BranchOn("1.25 != 1.5"), "1\n" },
+        { BranchOn("-1.5 < -1.25"), "1\n" },
+        { BranchOn("2.5 <= 2.5"), "1\n" },
+        { BranchOn("2.5 > 2.5"), "0\n" },
+        { BranchOn("1.25 >= 1.5"), "0\n" },
+    };
+
+    public static TheoryData<string, string> NumericConversionData() => new()
+    {
+        { "int main() { printFloat(toFloat(-5)); }", "-5\n" },
+        { "int main() { printFloat(toFloat(7 / 2)); }", "3\n" },
+        { "int main() { printFloat(toFloat(7) / 2.0); }", "3.5\n" },
+        { "int main() { printInt(toInt(3.75)); }", "3\n" },
+        { "int main() { printInt(toInt(-3.75)); }", "-3\n" },
+        { "int main() { printInt(toInt(-0.75)); }", "0\n" },
+        { "int main() { printInt(toInt(toFloat(2147483647))); }", "2147483647\n" },
+        { "int main() { printInt(toInt(toFloat(-2147483647))); }", "-2147483647\n" },
+    };
+
+    public static TheoryData<string, string> RemainderData() => new()
+    {
+        { "int main() { printInt(7 % 3); }", "1\n" },
+        { "int main() { printInt(-7 % 3); }", "-1\n" },
+        { "int main() { printInt(7 % -3); }", "1\n" },
+        { "int main() { printInt(6 % 3); }", "0\n" },
+        { "int main() { printInt(1 + 20 % 6 * 3); }", "7\n" },
     };
 
     public static TheoryData<string, string> BuiltinFunctionData() => new()
@@ -375,6 +441,8 @@ public class AcceptanceTests
         { IsLeapYear, "2025\n", "0\n" },
         { IsLeapYear, "1900\n", "0\n" },
         { IsLeapYear, "2000\n", "1\n" },
+        { Average, "2\n1.25\n2.25\n", "1.75\n1\n" },
+        { Average, "3\n-2.5\n-1.0\n-1.0\n", "-1.5\n-1\n" },
     };
 
     public static TheoryData<string, int, int, string> ProgramSyntaxErrorData() => new()
@@ -611,6 +679,9 @@ public class AcceptanceTests
         { "int main() { printInt(inputInt()); }", "1\n2\n3\n", "1\n", "2\n3\n" },
         { "int main() { printInt(inputInt()); }", "-5\r\n7\r\n", "-5\n", "7\r\n" },
         { "int main() { printInt(inputInt()); }", "1\r2\n", "1\n", "2\n" },
+        { "int main() { printFloat(inputFloat()); }", "12.5\n7\n", "12.5\n", "7\n" },
+        { "int main() { printFloat(inputFloat()); }", "  -0.25  \r\n8\n", "-0.25\n", "8\n" },
+        { "int main() { printFloat(inputFloat() - inputFloat()); }", "4.5\n1.25\n9\n", "3.25\n", "9\n" },
     };
 
     public static TheoryData<string, string, int, int, string, string, string, string> FrontEndStopsBeforeExecutionData() => new()
@@ -734,6 +805,10 @@ public class AcceptanceTests
     [Theory]
     [MemberData(nameof(BasicProgramData))]
     [MemberData(nameof(ArithmeticData))]
+    [MemberData(nameof(FloatArithmeticData))]
+    [MemberData(nameof(FloatComparisonData))]
+    [MemberData(nameof(NumericConversionData))]
+    [MemberData(nameof(RemainderData))]
     [MemberData(nameof(BuiltinFunctionData))]
     [MemberData(nameof(VariableAndScopeData))]
     [MemberData(nameof(UserFunctionData))]
