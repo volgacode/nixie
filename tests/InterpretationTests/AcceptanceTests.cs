@@ -46,7 +46,13 @@ public class AcceptanceTests
         }
 
         int main() {
-            printInt(factorial(inputInt()));
+            int n = inputInt();
+
+            if (n < 0) {
+                return 0;
+            }
+
+            printInt(factorial(n));
         }
         """;
 
@@ -66,7 +72,7 @@ public class AcceptanceTests
         }
 
         int main() {
-            printInt(isEven(inputInt()));
+            printInt(isEven(abs(inputInt())));
         }
         """;
 
@@ -173,6 +179,10 @@ public class AcceptanceTests
         { "int main() { printInt(7 / 2); printFloat(7.0 / 2.0); }", "3\n3.5\n" },
         { "int main() { float x = 1.25; x = -x * 2.0; printFloat(x); }", "-2.5\n" },
         { "int main() { printFloat(16777216.0 + 1.0); }", "16777217\n" },
+        { "int main() { printFloat(-0.0); }", "0\n" },
+        { "int main() { printFloat(0.1 + 0.2); }", "0.30000000000000004\n" },
+        { "int main() { printFloat(9007199254740992.0 + 1.0); }", "9007199254740992\n" },
+        { "int main() { printFloat(9007199254740994.0 + 1.0); }", "9007199254740996\n" },
     };
 
     public static TheoryData<string, string> FloatComparisonData() => new()
@@ -183,6 +193,9 @@ public class AcceptanceTests
         { BranchOn("2.5 <= 2.5"), "1\n" },
         { BranchOn("2.5 > 2.5"), "0\n" },
         { BranchOn("1.25 >= 1.5"), "0\n" },
+        { BranchOn("0.0 == -0.0"), "1\n" },
+        { BranchOn("0.1 + 0.2 == 0.3"), "0\n" },
+        { BranchOn("0.1 + 0.2 != 0.3"), "1\n" },
     };
 
     public static TheoryData<string, string> NumericConversionData() => new()
@@ -638,6 +651,9 @@ public class AcceptanceTests
         { "int main() { !1.0; }", 1, 15, "Expected Bool but found Float" },
         { "int main() { false && 1.0; }", 1, 23, "Expected Bool but found Float" },
         { "int main() { true || 0.0; }", 1, 22, "Expected Bool but found Float" },
+        { "int main() { while (1.0) {} }", 1, 21, "Expected Bool but found Float" },
+        { "int main() { for (int i = 0; 1.0; i = i + 1) {} }", 1, 30, "Expected Bool but found Float" },
+        { "int main() { for (int i = 0; i < 1; i = 1.0) {} }", 1, 41, "Expected Int but found Float" },
     };
 
     public static TheoryData<string, int, int, string> NumericFunctionErrorData() => new()
@@ -754,6 +770,9 @@ public class AcceptanceTests
         { "int main() { printFloat(inputFloat()); }", "12.5\n7\n", "12.5\n", "7\n" },
         { "int main() { printFloat(inputFloat()); }", "  -0.25  \r\n8\n", "-0.25\n", "8\n" },
         { "int main() { printFloat(inputFloat() - inputFloat()); }", "4.5\n1.25\n9\n", "3.25\n", "9\n" },
+        { "int main() { printFloat(inputFloat()); }", "1.5e2\n7\n", "150\n", "7\n" },
+        { "int main() { printFloat(inputFloat()); }", "+1.25e-2\n7\n", "0.0125\n", "7\n" },
+        { "int main() { printFloat(inputFloat()); }", "1e20\n7\n", "1E+20\n", "7\n" },
     };
 
     public static TheoryData<string, string, int, int, string, string, string, string> FrontEndStopsBeforeExecutionData() => new()
