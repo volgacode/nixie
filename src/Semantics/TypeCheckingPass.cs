@@ -74,7 +74,19 @@ internal sealed class TypeCheckingPass : AbstractPass
         base.Visit(node);
         RequireType(node.Left, AstType.Int);
         RequireType(node.Right, AstType.Int);
-        node.ResultType = AstType.Int;
+
+        node.ResultType = node.Operator switch
+        {
+            BinaryOperator.Add or BinaryOperator.Subtract
+                or BinaryOperator.Multiply or BinaryOperator.Divide => AstType.Int,
+
+            BinaryOperator.Equal or BinaryOperator.NotEqual
+                or BinaryOperator.Less or BinaryOperator.LessOrEqual
+                or BinaryOperator.Greater or BinaryOperator.GreaterOrEqual => AstType.Bool,
+
+            _ => throw new InvalidOperationException(
+                $"Unexpected binary operator '{node.Operator}'"),
+        };
     }
 
     public override void Visit(CallExpression node)
@@ -95,6 +107,24 @@ internal sealed class TypeCheckingPass : AbstractPass
         }
 
         node.ResultType = function.ReturnType;
+    }
+
+    public override void Visit(IfStatement node)
+    {
+        base.Visit(node);
+        RequireType(node.Condition, AstType.Bool);
+    }
+
+    public override void Visit(WhileStatement node)
+    {
+        base.Visit(node);
+        RequireType(node.Condition, AstType.Bool);
+    }
+
+    public override void Visit(ForStatement node)
+    {
+        base.Visit(node);
+        RequireType(node.Condition, AstType.Bool);
     }
 
     private static void RequireType(Expression expression, AstType expected)

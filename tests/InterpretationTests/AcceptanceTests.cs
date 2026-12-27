@@ -37,6 +37,39 @@ public class AcceptanceTests
         }
         """;
 
+    private const string Factorial = """
+    int factorial(int n) {
+        if (n == 0) {
+            return 1;
+        }
+        return factorial(n - 1) * n;
+    }
+
+    int main() {
+        printInt(factorial(inputInt()));
+    }
+    """;
+
+    private const string Parity = """
+    int isEven(int n) {
+        if (n == 0) {
+            return 1;
+        }
+        return isOdd(n - 1);
+    }
+
+    int isOdd(int n) {
+        if (n == 0) {
+            return 0;
+        }
+        return isEven(n - 1);
+    }
+
+    int main() {
+        printInt(isEven(inputInt()));
+    }
+    """;
+
     public static TheoryData<string, string> BasicProgramData() => new()
     {
         { "int main() { }", string.Empty },
@@ -311,6 +344,12 @@ public class AcceptanceTests
         { RectSquare, "2\n3\n5\n3\n", "0\n" },
         { RectSquare, "2\n3\n2\n3\n", "0\n" },
         { RectSquare, "0\n0\n4\n4\n", "16\n" },
+        { Factorial, "0\n", "1\n" },
+        { Factorial, "1\n", "1\n" },
+        { Factorial, "5\n", "120\n" },
+        { Parity, "0\n", "1\n" },
+        { Parity, "4\n", "1\n" },
+        { Parity, "5\n", "0\n" },
     };
 
     public static TheoryData<string, int, int, string> ProgramSyntaxErrorData() => new()
@@ -330,6 +369,9 @@ public class AcceptanceTests
         { "int main() { int x = 1; int y = 2; x = y = 3; }", 1, 42, ";" },
         { "int x = 1; int main() {}", 1, 7, "(" },
         { "int main() { return 0; int x; }", 1, 29, "=" },
+        { "int main() { if (1 < 2) return 0; }", 1, 25, "{" },
+        { "int main() { while (1 < 2) { break } }", 1, 36, ";" },
+        { "int main() { for (int i = 0; i < 1; i = i + 1;) {} }", 1, 46, ")" },
     };
 
     public static TheoryData<string, int, int, string> ExpressionSyntaxErrorData() => new()
@@ -345,8 +387,6 @@ public class AcceptanceTests
         { "int main() { printInt(1); printInt(1 + ); printInt(2); }", 1, 40, "expression" },
         { "int main() { printInt(+1); }", 1, 23, "expression" },
         { "int main() { true; }", 1, 14, "expression" },
-        { "int main() { if (1) { } }", 1, 14, "expression" },
-        { "int main() { printInt(1 == 1); }", 1, 25, ")" },
     };
 
     public static TheoryData<string, int, int, string> IntegerLiteralErrorData() => new()
@@ -405,12 +445,6 @@ public class AcceptanceTests
         { "int main() { printInt(inputInt()); }", "+ 42\n", 1, 23, "integer", string.Empty },
     };
 
-    public static TheoryData<string, string, int, int, string, string> RecursionErrorData() => new()
-    {
-        { "int f() { return f(); } int main() { f(); }", string.Empty, 1, 18, "recursive", string.Empty },
-        { "int f() { return g(); } int g() { return f(); } int main() { f(); }", string.Empty, 1, 42, "recursive", string.Empty },
-    };
-
     public static TheoryData<string, int, int, string> SemanticErrorData() => new()
     {
         { "int foo() { printInt(inputInt()); return 0; }", 1, 1, "main" },
@@ -420,6 +454,17 @@ public class AcceptanceTests
         { "int main() { printInt(inputInt()); }\nint main() {}", 2, 5, "duplicate" },
         { "int f() { return 1; } int f(int x) { return x; } int main() { f(); }", 1, 27, "duplicate" },
         { "int main() { printInt(inputInt()); }\nint abs(int x) { return x; }", 2, 5, "duplicate" },
+        { "int main() { if (1) { } }", 1, 18, "bool" },
+        { "int main() { while (0) {} }", 1, 21, "bool" },
+        { "int main() { for (int i = 0; i; i = i + 1) {} }", 1, 30, "bool" },
+        { "int main() { break; }", 1, 14, "break" },
+        { "int main() { return 0; break; }", 1, 24, "break" },
+        { "int main() { for (int i = 0; i < 1; i = i + 1) {} i = 2; }", 1, 51, "unknown variable" },
+        { "int main() { for (int i = 0; i < 1; i = x) { int x = 1; } }", 1, 41, "unknown variable" },
+        { "int f(int x) { if (x > 0) { return x; } } int main() {}", 1, 5, "return" },
+        { "int f() { while (1 < 2) { return 1; } } int main() {}", 1, 5, "return" },
+        { "int main() { if (1 < 0) { printInt(missing); } }", 1, 36, "unknown variable" },
+        { "int main() { if ((1 < 2) == 1) {} }", 1, 21, "int" },
     };
 
     public static TheoryData<string, int, int, string> FunctionCallErrorData() => new()
@@ -440,6 +485,7 @@ public class AcceptanceTests
         { "int f() { return 1; } int main() { f(2); }", 1, 36, "argument" },
         { "int main() { min(); }", 1, 14, "argument" },
         { "int main() { max(); }", 1, 14, "argument" },
+        { "int main() { printInt(1 == 1); }", 1, 25, "bool" },
     };
 
     public static TheoryData<string, int, int, string> NameResolutionErrorData() => new()
@@ -539,6 +585,59 @@ public class AcceptanceTests
         { "int main() { printInt(4); return 2; }", "4\n" },
     };
 
+    public static TheoryData<string, string> IfStatementData() => new()
+    {
+        { "int main() { if (1 < 2) { printInt(1); } }", "1\n" },
+        { "int main() { if (2 < 2) { printInt(1); } printInt(2); }", "2\n" },
+        { "int main() { if (3 > 2) { printInt(1); } else { printInt(0); } }", "1\n" },
+        { "int main() { if (2 > 2) { printInt(1); } else { printInt(0); } }", "0\n" },
+        { "int main() { if (2 <= 2) { printInt(1); } }", "1\n" },
+        { "int main() { if (2 >= 2) { printInt(1); } }", "1\n" },
+        { "int main() { if (1 + 2 * 3 == 7) { printInt(1); } }", "1\n" },
+        { "int main() { if (3 != 3) { printInt(1 / 0); } else { printInt(0); } }", "0\n" },
+        { "int f(int x) { if (x > 0) { return x; } else { return -x; } } int main() { printInt(f(-3)); }", "3\n" },
+        { "int main() { 1 < 2; printInt(7); }", "7\n" },
+    };
+
+    public static TheoryData<string, string> WhileStatementData() => new()
+    {
+        { "int main() { while (1 > 2) { printInt(1 / 0); } printInt(7); }", "7\n" },
+        { "int main() { int i = 3; while (i > 0) { printInt(i); i = i - 1; } }", "3\n2\n1\n" },
+        { "int main() { int i = 0; while (i < 3) { int x = i * 2; printInt(x); i = i + 1; } }", "0\n2\n4\n" },
+        { "int main() { int i = 0; while (i < 2) { i = i + 1; return 0; } printInt(9); }", string.Empty },
+    };
+
+    public static TheoryData<string, string> ForStatementData() => new()
+    {
+        { "int main() { for (int i = 3; i < 3; i = i + 1) { printInt(i); } }", string.Empty },
+        { "int main() { for (int i = 0; i < 3; i = i + 1) { printInt(i); } }", "0\n1\n2\n" },
+        { "int main() { for (int i = 2; i > 0; i = i - 1) { printInt(i); } int i = 7; printInt(i); }", "2\n1\n7\n" },
+        { "int main() { for (int i = 0; i < 1; i = i / 0) { printInt(i); return 0; } }", "0\n" },
+    };
+
+    public static TheoryData<string, string> BreakStatementData() => new()
+    {
+        { "int main() { int i = 0; while (i < 3) { i = i + 1; break; } printInt(i); }", "1\n" },
+        { "int main() { for (int i = 0; i < 5; i = i + 1) { if (i == 2) { break; } printInt(i); } }", "0\n1\n" },
+        { "int main() { for (int i = 0; i < 1; i = i / 0) { break; } printInt(7); }", "7\n" },
+        {
+            """
+            int main() {
+                for (int i = 1; i <= 2; i = i + 1) {
+                    int j = 0;
+                    while (j < 3) {
+                        j = j + 1;
+                        printInt(i);
+                        break;
+                    }
+                    printInt(0);
+                }
+            }
+            """,
+            "1\n0\n2\n0\n"
+        },
+    };
+
     [Theory]
     [MemberData(nameof(BasicProgramData))]
     [MemberData(nameof(ArithmeticData))]
@@ -548,6 +647,10 @@ public class AcceptanceTests
     [MemberData(nameof(ReturnData))]
     [MemberData(nameof(ExitCodeData))]
     [MemberData(nameof(MultiLineSourceData))]
+    [MemberData(nameof(IfStatementData))]
+    [MemberData(nameof(WhileStatementData))]
+    [MemberData(nameof(ForStatementData))]
+    [MemberData(nameof(BreakStatementData))]
     public void Run_ValidProgram_WritesExpectedOutput(string source, string expectedOutput)
     {
         InterpreterTestRunner.RunResult result = InterpreterTestRunner.RunSource(source);
@@ -599,7 +702,6 @@ public class AcceptanceTests
     [Theory]
     [MemberData(nameof(ArithmeticErrorData))]
     [MemberData(nameof(InputErrorData))]
-    [MemberData(nameof(RecursionErrorData))]
     public void Run_RuntimeError_ReportsPositionAndMessage(
         string source, string input, int line, int column, string messagePart, string expectedOutput)
     {

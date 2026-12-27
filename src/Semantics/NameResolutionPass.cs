@@ -81,6 +81,15 @@ internal sealed class NameResolutionPass(
         base.Visit(node);
     }
 
+    public override void Visit(ForStatement node)
+    {
+        _scopes.Push(new Dictionary<string, LocalDeclaration>(StringComparer.Ordinal));
+
+        base.Visit(node);
+
+        _ = _scopes.Pop();
+    }
+
     private void Declare(LocalDeclaration node)
     {
         if (functions.ContainsKey(node.Name) || FindLocal(node.Name) is not null)

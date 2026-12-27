@@ -17,6 +17,7 @@ public class LexingTests
         { "else", TokenType.Else },
         { "while", TokenType.While },
         { "for", TokenType.For },
+        { "break", TokenType.Break },
         { "void", TokenType.Void },
         { "return", TokenType.Return },
         { "true", TokenType.True },
@@ -111,6 +112,8 @@ public class LexingTests
         "Struct",
         "PrintInt",
         "InputInt",
+        "Break",
+        "breakfast",
     };
 
     public static TheoryData<string> WhitespaceData() => new()
@@ -182,6 +185,7 @@ public class LexingTests
         { "array int", [TokenType.Array, TokenType.Int, TokenType.Eof] },
         { "struct Point", [TokenType.Struct, TokenType.Identifier, TokenType.Eof] },
         { "struct Point { int x; }", [TokenType.Struct, TokenType.Identifier, TokenType.LBrace, TokenType.Int, TokenType.Identifier, TokenType.Semicolon, TokenType.RBrace, TokenType.Eof] },
+        { "break;", [TokenType.Break, TokenType.Semicolon, TokenType.Eof] },
     };
 
     public static TheoryData<string, TokenType[]> InvalidCharacterData() => new()

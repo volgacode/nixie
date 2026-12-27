@@ -1,4 +1,5 @@
 using System.Globalization;
+using System.Runtime.CompilerServices;
 
 using Ast;
 using Ast.Declarations;
@@ -136,6 +137,13 @@ public sealed class AstEvaluator : IAstVisitor
             BinaryOperator.Divide => Divide(
                 left, right, node.Position),
 
+            BinaryOperator.Equal => left == right ? 1 : 0,
+            BinaryOperator.NotEqual => left != right ? 1 : 0,
+            BinaryOperator.Less => left < right ? 1 : 0,
+            BinaryOperator.LessOrEqual => left <= right ? 1 : 0,
+            BinaryOperator.Greater => left > right ? 1 : 0,
+            BinaryOperator.GreaterOrEqual => left >= right ? 1 : 0,
+
             _ => throw new InvalidOperationException(
                 $"Unexpected binary operator '{node.Operator}'"),
         };
@@ -147,10 +155,10 @@ public sealed class AstEvaluator : IAstVisitor
     {
         if (node.Target is FunctionDeclaration function)
         {
-            if (_frames.Any(frame => frame.Function == function))
+            if (!RuntimeHelpers.TryEnsureSufficientExecutionStack())
             {
                 throw new RuntimeError(
-                    $"Recursive call to '{function.Name}' is not allowed",
+                    "Call stack limit exceeded",
                     node.Position);
             }
 
@@ -170,13 +178,65 @@ public sealed class AstEvaluator : IAstVisitor
         InvokeBuiltin(node);
     }
 
+    public void Visit(IfStatement node)
+    {
+        if (EvaluateValue(node.Condition) != 0)
+        {
+            node.ThenBlock.Accept(this);
+        }
+        else
+        {
+            node.ElseBlock?.Accept(this);
+        }
+    }
+
+    public void Visit(WhileStatement node)
+    {
+        ExecuteLoop(node.Condition, node.Body, null);
+    }
+
+    public void Visit(ForStatement node)
+    {
+        node.Initializer.Accept(this);
+        ExecuteLoop(node.Condition, node.Body, node.Step);
+    }
+
+    public void Visit(BreakStatement node)
+    {
+        CurrentFrame.BreakRequested = true;
+    }
+
+    private void ExecuteLoop(
+    Expression condition,
+    BlockStatement body,
+    AssignmentStatement? step)
+    {
+        while (EvaluateValue(condition) != 0)
+        {
+            body.Accept(this);
+
+            if (CurrentFrame.HasReturned)
+            {
+                return;
+            }
+
+            if (CurrentFrame.BreakRequested)
+            {
+                CurrentFrame.BreakRequested = false;
+                return;
+            }
+
+            step?.Accept(this);
+        }
+    }
+
     private void ExecuteStatements(BlockStatement block)
     {
         foreach (Statement statement in block.Statements)
         {
             statement.Accept(this);
 
-            if (CurrentFrame.HasReturned)
+            if (CurrentFrame.HasReturned || CurrentFrame.BreakRequested)
             {
                 break;
             }
@@ -227,7 +287,7 @@ public sealed class AstEvaluator : IAstVisitor
 
     private int? InvokeFunction(FunctionDeclaration function)
     {
-        CallFrame frame = new(function);
+        CallFrame frame = new();
         _frames.Push(frame);
 
         try

@@ -57,12 +57,14 @@ public class ParserTests
         { "int main() { f(); }", typeof(ExpressionStatement) },
         { "int main() { 5; }", typeof(ExpressionStatement) },
         { "int main() { -x; }", typeof(ExpressionStatement) },
+        { "int main() { 1 < 2; }", typeof(ExpressionStatement) },
     };
 
     public static TheoryData<string, BinaryOperator, BinaryOperator> CallExpressionStatementData() => new()
     {
         { "int main() { f() + 2 * 3; }", BinaryOperator.Add, BinaryOperator.Multiply },
         { "int main() { f() - 2 / 3; }", BinaryOperator.Subtract, BinaryOperator.Divide },
+        { "int main() { f() == 2 + 3; }", BinaryOperator.Equal, BinaryOperator.Add },
     };
 
     public static TheoryData<string, BinaryOperator> BinaryOperatorData() => new()
@@ -71,6 +73,12 @@ public class ParserTests
         { "int main() { return 8 - 2; }", BinaryOperator.Subtract },
         { "int main() { return 8 * 2; }", BinaryOperator.Multiply },
         { "int main() { return 8 / 2; }", BinaryOperator.Divide },
+        { "int main() { return 8 == 2; }", BinaryOperator.Equal },
+        { "int main() { return 8 != 2; }", BinaryOperator.NotEqual },
+        { "int main() { return 8 < 2; }", BinaryOperator.Less },
+        { "int main() { return 8 <= 2; }", BinaryOperator.LessOrEqual },
+        { "int main() { return 8 > 2; }", BinaryOperator.Greater },
+        { "int main() { return 8 >= 2; }", BinaryOperator.GreaterOrEqual },
     };
 
     public static TheoryData<string, int> UnaryOperatorData() => new()
@@ -103,6 +111,12 @@ public class ParserTests
             BinaryOperator.Add,
             BinaryOperator.Subtract
         },
+        {
+            "int main() { return 10 + 3 <= 2 * 4; }",
+            BinaryOperator.LessOrEqual,
+            BinaryOperator.Add,
+            BinaryOperator.Multiply
+        },
     };
 
     public static TheoryData<string, int, int, string> InvalidSyntaxData() => new()
@@ -117,6 +131,7 @@ public class ParserTests
         { "int main() { return 2147483648; }", 1, 21, "Integer literal '2147483648' is out of range" },
         { "int main() { return -2147483648; }", 1, 22, "Integer literal '2147483648' is out of range" },
         { "int main() { int = 1; }", 1, 18, "Expected identifier but found '='" },
+        { "int main() { a < b < c; }", 1, 20, "Expected ';' but found '<'" },
     };
 
     public static TheoryData<string, int, int> InvalidAssignmentTargetData() => new()

@@ -15,6 +15,7 @@ public enum TokenType
     Else,
     While,
     For,
+    Break,
     Void,
     Return,
     True,
