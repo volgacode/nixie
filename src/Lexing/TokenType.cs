@@ -4,6 +4,7 @@ public enum TokenType
 {
     Bool,
     Int,
+    Float,
     String,
     StringLiteral,
     Array,
@@ -21,6 +22,7 @@ public enum TokenType
     True,
     False,
     Number,
+    FloatLiteral,
     Identifier,
     Assign,
     Equal,
@@ -36,6 +38,7 @@ public enum TokenType
     Minus,
     Star,
     Slash,
+    Percent,
     LParen,
     RParen,
     LBrace,

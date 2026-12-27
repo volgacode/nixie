@@ -580,10 +580,10 @@ public class AcceptanceTests
     public static TheoryData<string, int, int, string> BooleanOperatorErrorData() => new()
     {
         { "int main() { !1; }", 1, 15, "Expected Bool but found Int" },
-        { "int main() { -true; }", 1, 15, "Expected Int but found Bool" },
-        { "int main() { true + 1; }", 1, 14, "Expected Int but found Bool" },
+        { "int main() { -true; }", 1, 15, "Expected Int or Float but found Bool" },
+        { "int main() { true + 1; }", 1, 14, "Expected Int or Float but found Bool" },
         { "int main() { 1 < false; }", 1, 18, "Expected Int but found Bool" },
-        { "int main() { true == false; }", 1, 14, "Expected Int but found Bool" },
+        { "int main() { true == false; }", 1, 14, "Expected Int or Float but found Bool" },
         { "int main() { 1 && true; }", 1, 14, "Expected Bool but found Int" },
         { "int main() { 0 || false; }", 1, 14, "Expected Bool but found Int" },
         { "int main() { false && 1; }", 1, 23, "Expected Bool but found Int" },

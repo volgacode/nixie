@@ -34,6 +34,8 @@ public interface IAstVisitor
 
     void Visit(IntegerLiteral node);
 
+    void Visit(FloatLiteral node);
+
     void Visit(BooleanLiteral node);
 
     void Visit(VariableExpression node);

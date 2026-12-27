@@ -6,7 +6,8 @@ internal sealed record BuiltinFunction(
     string Name,
     AstType ReturnType,
     int MinArguments,
-    int MaxArguments) : IFunctionSymbol
+    int MaxArguments,
+    AstType ParameterType = AstType.Int) : IFunctionSymbol
 {
     public bool AcceptsArgumentCount(int count)
     {
@@ -15,6 +16,6 @@ internal sealed record BuiltinFunction(
 
     public AstType GetParameterType(int index)
     {
-        return AstType.Int;
+        return ParameterType;
     }
 }

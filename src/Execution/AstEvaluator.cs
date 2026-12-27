@@ -1,5 +1,6 @@
 using System.Globalization;
 using System.Runtime.CompilerServices;
+using System.Text.RegularExpressions;
 
 using Ast;
 using Ast.Declarations;
@@ -12,12 +13,12 @@ using static Diagnostics.ErrorException;
 
 namespace Execution;
 
-public sealed class AstEvaluator : IAstVisitor
+public sealed partial class AstEvaluator : IAstVisitor
 {
     private const int MinIntegerValue = -int.MaxValue;
     private readonly TextReader _input;
     private readonly TextWriter _output;
-    private readonly Stack<int> _values = new();
+    private readonly Stack<RuntimeValue> _values = new();
     private readonly Stack<CallFrame> _frames = new();
 
     public AstEvaluator(TextReader input, TextWriter output)
@@ -90,12 +91,17 @@ public sealed class AstEvaluator : IAstVisitor
 
     public void Visit(IntegerLiteral node)
     {
-        _values.Push(node.Value);
+        _values.Push(new RuntimeValue(node.Value));
+    }
+
+    public void Visit(FloatLiteral node)
+    {
+        _values.Push(new RuntimeValue(node.Value));
     }
 
     public void Visit(BooleanLiteral node)
     {
-        _values.Push(node.Value ? 1 : 0);
+        _values.Push(new RuntimeValue(node.Value));
     }
 
     public void Visit(VariableExpression node)
@@ -105,17 +111,15 @@ public sealed class AstEvaluator : IAstVisitor
 
     public void Visit(UnaryExpression node)
     {
-        node.Operand.Accept(this);
+        RuntimeValue operand = EvaluateValue(node.Operand);
 
-        int operand = _values.Pop();
-
-        int result = node.Operator switch
+        RuntimeValue result = node.Operator switch
         {
-            UnaryOperator.Negate => -operand,
-            UnaryOperator.Not => operand == 0 ? 1 : 0,
+            UnaryOperator.Not => new RuntimeValue(!operand.AsBool),
+            UnaryOperator.Negate when operand.Type == AstType.Int => new RuntimeValue(-operand.AsInt),
+            UnaryOperator.Negate => new RuntimeValue(-operand.AsFloat),
 
-            _ => throw new InvalidOperationException(
-                $"Unexpected unary operator '{node.Operator}'"),
+            _ => throw new InvalidOperationException(),
         };
 
         _values.Push(result);
@@ -123,48 +127,25 @@ public sealed class AstEvaluator : IAstVisitor
 
     public void Visit(BinaryExpression node)
     {
-        int left = EvaluateValue(node.Left);
+        RuntimeValue left = EvaluateValue(node.Left);
 
         if (node.Operator == BinaryOperator.And)
         {
-            _values.Push(left == 0 ? 0 : EvaluateValue(node.Right));
+            _values.Push(left.AsBool ? EvaluateValue(node.Right) : left);
             return;
         }
 
         if (node.Operator == BinaryOperator.Or)
         {
-            _values.Push(left != 0 ? 1 : EvaluateValue(node.Right));
+            _values.Push(left.AsBool ? left : EvaluateValue(node.Right));
             return;
         }
 
-        int right = EvaluateValue(node.Right);
+        RuntimeValue right = EvaluateValue(node.Right);
 
-        int result = node.Operator switch
-        {
-            BinaryOperator.Add => CheckedResult(
-                (long)left + right, "+", node.Position),
-
-            BinaryOperator.Subtract => CheckedResult(
-                (long)left - right, "-", node.Position),
-
-            BinaryOperator.Multiply => CheckedResult(
-                (long)left * right, "*", node.Position),
-
-            BinaryOperator.Divide => Divide(
-                left, right, node.Position),
-
-            BinaryOperator.Equal => left == right ? 1 : 0,
-            BinaryOperator.NotEqual => left != right ? 1 : 0,
-            BinaryOperator.Less => left < right ? 1 : 0,
-            BinaryOperator.LessOrEqual => left <= right ? 1 : 0,
-            BinaryOperator.Greater => left > right ? 1 : 0,
-            BinaryOperator.GreaterOrEqual => left >= right ? 1 : 0,
-
-            _ => throw new InvalidOperationException(
-                $"Unexpected binary operator '{node.Operator}'"),
-        };
-
-        _values.Push(result);
+        _values.Push(left.Type == AstType.Int
+            ? EvaluateInteger(node, left.AsInt, right.AsInt)
+            : EvaluateFloat(node, left.AsFloat, right.AsFloat));
     }
 
     public void Visit(CallExpression node)
@@ -183,7 +164,7 @@ public sealed class AstEvaluator : IAstVisitor
                 argument.Accept(this);
             }
 
-            if (InvokeFunction(function) is int value)
+            if (InvokeFunction(function) is RuntimeValue value)
             {
                 _values.Push(value);
             }
@@ -196,7 +177,7 @@ public sealed class AstEvaluator : IAstVisitor
 
     public void Visit(IfStatement node)
     {
-        if (EvaluateValue(node.Condition) != 0)
+        if (EvaluateValue(node.Condition).AsBool)
         {
             node.ThenBlock.Accept(this);
         }
@@ -227,7 +208,7 @@ public sealed class AstEvaluator : IAstVisitor
     BlockStatement body,
     AssignmentStatement? step)
     {
-        while (EvaluateValue(condition) != 0)
+        while (EvaluateValue(condition).AsBool)
         {
             body.Accept(this);
 
@@ -259,7 +240,7 @@ public sealed class AstEvaluator : IAstVisitor
         }
     }
 
-    private int EvaluateValue(Expression expression)
+    private RuntimeValue EvaluateValue(Expression expression)
     {
         expression.Accept(this);
 
@@ -268,20 +249,36 @@ public sealed class AstEvaluator : IAstVisitor
 
     private void InvokeBuiltin(CallExpression node)
     {
-        int[] arguments = EvaluateArguments(node.Arguments);
+        RuntimeValue[] arguments = EvaluateArguments(node.Arguments);
 
         if (node.Name == "printInt")
         {
-            _output.Write(arguments[0].ToString(CultureInfo.InvariantCulture) + "\n");
+            _output.Write(arguments[0].AsInt.ToString(CultureInfo.InvariantCulture) + "\n");
             return;
         }
 
-        int result = node.Name switch
+        if (node.Name == "printFloat")
         {
-            "inputInt" => ReadInteger(node.Position),
-            "abs" => Math.Abs(arguments[0]),
-            "min" => arguments.Min(),
-            "max" => arguments.Max(),
+            double value = arguments[0].AsFloat;
+
+            string text = value == 0
+                ? "0"
+                : value.ToString("R", CultureInfo.InvariantCulture);
+
+            _output.Write(text + "\n");
+            return;
+        }
+
+        RuntimeValue result = node.Name switch
+        {
+            "inputInt" => new RuntimeValue(ReadInteger(node.Position)),
+            "inputFloat" => new RuntimeValue(ReadFloat(node.Position)),
+            "toFloat" => new RuntimeValue((double)arguments[0].AsInt),
+            "toInt" => new RuntimeValue(ToInteger(arguments[0].AsFloat, node.Position)),
+            "abs" => new RuntimeValue(Math.Abs(arguments[0].AsInt)),
+            "min" => new RuntimeValue(arguments.Min(static x => x.AsInt)),
+            "max" => new RuntimeValue(arguments.Max(static x => x.AsInt)),
+
             _ => throw new InvalidOperationException(
                 $"Unexpected builtin '{node.Name}'"),
         };
@@ -289,9 +286,22 @@ public sealed class AstEvaluator : IAstVisitor
         _values.Push(result);
     }
 
-    private int[] EvaluateArguments(IReadOnlyList<Expression> expressions)
+    private static int ToInteger(double value, SourcePosition position)
     {
-        int[] arguments = new int[expressions.Count];
+        double truncated = Math.Truncate(value);
+
+        if (truncated < MinIntegerValue || truncated > int.MaxValue)
+        {
+            throw new RuntimeError(
+                "toInt(): integer overflow", position);
+        }
+
+        return (int)truncated;
+    }
+
+    private RuntimeValue[] EvaluateArguments(IReadOnlyList<Expression> expressions)
+    {
+        RuntimeValue[] arguments = new RuntimeValue[expressions.Count];
 
         for (int i = 0; i < arguments.Length; i++)
         {
@@ -301,7 +311,7 @@ public sealed class AstEvaluator : IAstVisitor
         return arguments;
     }
 
-    private int? InvokeFunction(FunctionDeclaration function)
+    private RuntimeValue? InvokeFunction(FunctionDeclaration function)
     {
         CallFrame frame = new();
         _frames.Push(frame);
@@ -309,7 +319,9 @@ public sealed class AstEvaluator : IAstVisitor
         try
         {
             function.Accept(this);
-            return frame.ReturnValue ?? (function.Name == "main" ? 0 : null);
+
+            return frame.ReturnValue
+                ?? (function.Name == "main" ? new RuntimeValue(0) : null);
         }
         finally
         {
@@ -317,17 +329,34 @@ public sealed class AstEvaluator : IAstVisitor
         }
     }
 
-    private static int Divide(int left, int right, SourcePosition position)
+    private static RuntimeValue EvaluateInteger(
+        BinaryExpression node, int left, int right)
     {
-        if (right == 0)
+        if (right == 0 && node.Operator is BinaryOperator.Divide or BinaryOperator.Remainder)
         {
-            throw new RuntimeError("Division by zero", position);
+            throw new RuntimeError("Division by zero", node.Position);
         }
 
-        return left / right;
+        return node.Operator switch
+        {
+            BinaryOperator.Add => CheckedInteger(
+                (long)left + right, "+", node.Position),
+
+            BinaryOperator.Subtract => CheckedInteger(
+                (long)left - right, "-", node.Position),
+
+            BinaryOperator.Multiply => CheckedInteger(
+                (long)left * right, "*", node.Position),
+
+            BinaryOperator.Divide => new RuntimeValue(left / right),
+            BinaryOperator.Remainder => new RuntimeValue(left % right),
+
+            _ => Compare(node.Operator, left.CompareTo(right)),
+        };
     }
 
-    private static int CheckedResult(long result, string operation, SourcePosition position)
+    private static RuntimeValue CheckedInteger(
+        long result, string operation, SourcePosition position)
     {
         if (result < MinIntegerValue || result > int.MaxValue)
         {
@@ -335,21 +364,44 @@ public sealed class AstEvaluator : IAstVisitor
                 $"Integer overflow in '{operation}'", position);
         }
 
-        return (int)result;
+        return new RuntimeValue((int)result);
+    }
+
+    [GeneratedRegex(@"\A[+-]?[0-9]+(?:\.[0-9]+)?(?:[eE][+-]?[0-9]+)?\z")]
+    private static partial Regex FloatInputPattern();
+
+    private string ReadNumberLine(string name, SourcePosition position)
+    {
+        string line = _input.ReadLine()
+            ?? throw new RuntimeError(
+                $"{name}(): unexpected end of input", position);
+
+        return line.Trim(' ', '\t', '\n', '\r', '\f');
+    }
+
+    private double ReadFloat(SourcePosition position)
+    {
+        string text = ReadNumberLine("inputFloat", position);
+
+        if (!FloatInputPattern().IsMatch(text)
+            || !double.TryParse(
+                text,
+                NumberStyles.Float,
+                CultureInfo.InvariantCulture,
+                out double value)
+            || !double.IsFinite(value))
+        {
+            throw new RuntimeError(
+                "inputFloat(): invalid float", position);
+        }
+
+        return value;
     }
 
     private int ReadInteger(SourcePosition position)
     {
-        string? line = _input.ReadLine();
+        string text = ReadNumberLine("inputInt", position);
 
-        if (line is null)
-        {
-            throw new RuntimeError(
-                "inputInt(): unexpected end of input",
-                position);
-        }
-
-        string text = line.Trim(' ', '\t', '\n', '\r', '\f');
         if (text.Contains('\0')
             || !int.TryParse(
                 text,
@@ -364,5 +416,52 @@ public sealed class AstEvaluator : IAstVisitor
         }
 
         return value;
+    }
+
+    private static RuntimeValue EvaluateFloat(
+    BinaryExpression node, double left, double right)
+    {
+        if (node.Operator == BinaryOperator.Divide && right == 0)
+        {
+            throw new RuntimeError("Division by zero", node.Position);
+        }
+
+        return node.Operator switch
+        {
+            BinaryOperator.Add => CheckedFloat(left + right, node.Position),
+            BinaryOperator.Subtract => CheckedFloat(left - right, node.Position),
+            BinaryOperator.Multiply => CheckedFloat(left * right, node.Position),
+            BinaryOperator.Divide => CheckedFloat(left / right, node.Position),
+
+            _ => Compare(node.Operator, left.CompareTo(right)),
+        };
+    }
+
+    private static RuntimeValue CheckedFloat(
+        double result, SourcePosition position)
+    {
+        if (!double.IsFinite(result))
+        {
+            throw new RuntimeError("Float overflow", position);
+        }
+
+        return new RuntimeValue(result);
+    }
+
+    private static RuntimeValue Compare(BinaryOperator operation, int order)
+    {
+        bool result = operation switch
+        {
+            BinaryOperator.Equal => order == 0,
+            BinaryOperator.NotEqual => order != 0,
+            BinaryOperator.Less => order < 0,
+            BinaryOperator.LessOrEqual => order <= 0,
+            BinaryOperator.Greater => order > 0,
+            BinaryOperator.GreaterOrEqual => order >= 0,
+
+            _ => throw new InvalidOperationException(),
+        };
+
+        return new RuntimeValue(result);
     }
 }
