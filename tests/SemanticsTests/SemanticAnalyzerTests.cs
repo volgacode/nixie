@@ -35,6 +35,12 @@ public class SemanticAnalyzerTests
         { "min(x, 3)", AstType.Int },
         { "f(x)", AstType.Int },
         { "printInt(x)", AstType.Void },
+        { "x == 2", AstType.Bool },
+        { "x != 2", AstType.Bool },
+        { "x < 2", AstType.Bool },
+        { "x <= 2", AstType.Bool },
+        { "x > 2", AstType.Bool },
+        { "x >= 2", AstType.Bool },
     };
 
     public static TheoryData<string, bool> AlwaysReturnsData() => new()

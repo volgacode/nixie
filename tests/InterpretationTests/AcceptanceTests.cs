@@ -385,7 +385,6 @@ public class AcceptanceTests
         { "int main() { printInt(+1); }", 1, 23, "expression" },
         { "int main() { true; }", 1, 14, "expression" },
         { "int main() { if (1) { } }", 1, 14, "expression" },
-        { "int main() { printInt(1 == 1); }", 1, 25, ")" },
     };
 
     public static TheoryData<string, int, int, string> IntegerLiteralErrorData() => new()
@@ -473,6 +472,7 @@ public class AcceptanceTests
         { "int f() { return 1; } int main() { f(2); }", 1, 36, "argument" },
         { "int main() { min(); }", 1, 14, "argument" },
         { "int main() { max(); }", 1, 14, "argument" },
+        { "int main() { printInt(1 == 1); }", 1, 25, "bool" },
     };
 
     public static TheoryData<string, int, int, string> NameResolutionErrorData() => new()
