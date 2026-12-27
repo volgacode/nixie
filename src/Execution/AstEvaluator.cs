@@ -13,9 +13,10 @@ using static Diagnostics.ErrorException;
 
 namespace Execution;
 
-public sealed partial class AstEvaluator : IAstVisitor
+public sealed class AstEvaluator : IAstVisitor
 {
     private const int MinIntegerValue = -int.MaxValue;
+    private static readonly Regex FloatInputPattern = new(@"\A[+-]?[0-9]+(?:\.[0-9]+)?(?:[eE][+-]?[0-9]+)?\z");
     private readonly TextReader _input;
     private readonly TextWriter _output;
     private readonly Stack<RuntimeValue> _values = new();
@@ -367,9 +368,6 @@ public sealed partial class AstEvaluator : IAstVisitor
         return new RuntimeValue((int)result);
     }
 
-    [GeneratedRegex(@"\A[+-]?[0-9]+(?:\.[0-9]+)?(?:[eE][+-]?[0-9]+)?\z")]
-    private static partial Regex FloatInputPattern();
-
     private string ReadNumberLine(string name, SourcePosition position)
     {
         string line = _input.ReadLine()
@@ -383,16 +381,11 @@ public sealed partial class AstEvaluator : IAstVisitor
     {
         string text = ReadNumberLine("inputFloat", position);
 
-        if (!FloatInputPattern().IsMatch(text)
-            || !double.TryParse(
-                text,
-                NumberStyles.Float,
-                CultureInfo.InvariantCulture,
-                out double value)
+        if (!FloatInputPattern.IsMatch(text)
+            || !double.TryParse(text, NumberStyles.Float, CultureInfo.InvariantCulture, out double value)
             || !double.IsFinite(value))
         {
-            throw new RuntimeError(
-                "inputFloat(): invalid float", position);
+            throw new RuntimeError("inputFloat(): invalid float", position);
         }
 
         return value;
