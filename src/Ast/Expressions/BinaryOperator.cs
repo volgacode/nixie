@@ -6,6 +6,7 @@ public enum BinaryOperator
     Subtract,
     Multiply,
     Divide,
+    Remainder,
     Equal,
     NotEqual,
     Less,

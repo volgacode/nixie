@@ -6,6 +6,7 @@ public static class Keywords
     {
         { "bool", TokenType.Bool },
         { "int", TokenType.Int },
+        { "float", TokenType.Float },
         { "string", TokenType.String },
         { "array", TokenType.Array },
         { "struct", TokenType.Struct },

@@ -52,6 +52,11 @@ internal sealed class TypeCheckingPass : AbstractPass
         RequireType(node.Expression, _returnType);
     }
 
+    public override void Visit(FloatLiteral node)
+    {
+        node.ResultType = AstType.Float;
+    }
+
     public override void Visit(IntegerLiteral node)
     {
         node.ResultType = AstType.Int;
@@ -66,45 +71,35 @@ internal sealed class TypeCheckingPass : AbstractPass
     {
         base.Visit(node);
 
-        AstType type = node.Operator switch
+        node.ResultType = node.Operator switch
         {
-            UnaryOperator.Negate => AstType.Int,
-            UnaryOperator.Not => AstType.Bool,
-
-            _ => throw new InvalidOperationException(
-                $"Unexpected unary operator '{node.Operator}'"),
+            UnaryOperator.Negate => RequireNumericType(node.Operand),
+            UnaryOperator.Not => RequireType(node.Operand, AstType.Bool),
+            _ => throw new InvalidOperationException(),
         };
-
-        RequireType(node.Operand, type);
-        node.ResultType = type;
     }
 
     public override void Visit(BinaryExpression node)
     {
         base.Visit(node);
 
-        (AstType operandType, AstType resultType) = node.Operator switch
+        AstType operandType = node.Operator switch
         {
-            BinaryOperator.Add or BinaryOperator.Subtract
-                or BinaryOperator.Multiply or BinaryOperator.Divide
-                => (AstType.Int, AstType.Int),
-
-            BinaryOperator.Equal or BinaryOperator.NotEqual
-                or BinaryOperator.Less or BinaryOperator.LessOrEqual
-                or BinaryOperator.Greater or BinaryOperator.GreaterOrEqual
-                => (AstType.Int, AstType.Bool),
-
-            BinaryOperator.And or BinaryOperator.Or
-                => (AstType.Bool, AstType.Bool),
-
-            _ => throw new InvalidOperationException(
-                $"Unexpected binary operator '{node.Operator}'"),
+            BinaryOperator.And or BinaryOperator.Or => RequireType(node.Left, AstType.Bool),
+            BinaryOperator.Remainder => RequireType(node.Left, AstType.Int),
+            _ => RequireNumericType(node.Left),
         };
 
-        RequireType(node.Left, operandType);
         RequireType(node.Right, operandType);
 
-        node.ResultType = resultType;
+        node.ResultType = node.Operator switch
+        {
+            BinaryOperator.Equal or BinaryOperator.NotEqual
+                or BinaryOperator.Less or BinaryOperator.LessOrEqual
+                or BinaryOperator.Greater or BinaryOperator.GreaterOrEqual => AstType.Bool,
+
+            _ => operandType,
+        };
     }
 
     public override void Visit(CallExpression node)
@@ -150,7 +145,21 @@ internal sealed class TypeCheckingPass : AbstractPass
         node.ResultType = AstType.Bool;
     }
 
-    private static void RequireType(Expression expression, AstType expected)
+    private static AstType RequireNumericType(Expression expression)
+    {
+        AstType type = RequireValueType(expression);
+
+        if (type is not (AstType.Int or AstType.Float))
+        {
+            throw new SemanticError(
+                $"Expected Int or Float but found {type}",
+                expression.Position);
+        }
+
+        return type;
+    }
+
+    private static AstType RequireValueType(Expression expression)
     {
         if (expression.ResultType == AstType.Void)
         {
@@ -159,11 +168,21 @@ internal sealed class TypeCheckingPass : AbstractPass
                 expression.Position);
         }
 
-        if (expression.ResultType != expected)
+        return expression.ResultType
+            ?? throw new InvalidOperationException("Missing expression type");
+    }
+
+    private static AstType RequireType(Expression expression, AstType expected)
+    {
+        AstType actual = RequireValueType(expression);
+
+        if (actual != expected)
         {
             throw new SemanticError(
-                $"Expected {expected} but found {expression.ResultType}",
+                $"Expected {expected} but found {actual}",
                 expression.Position);
         }
+
+        return actual;
     }
 }

@@ -10,6 +10,7 @@ public class LexingTests
     {
         { "bool", TokenType.Bool },
         { "int", TokenType.Int },
+        { "float", TokenType.Float },
         { "string", TokenType.String },
         { "array", TokenType.Array },
         { "struct", TokenType.Struct },
@@ -40,6 +41,7 @@ public class LexingTests
         { "-", TokenType.Minus },
         { "*", TokenType.Star },
         { "/", TokenType.Slash },
+        { "%", TokenType.Percent },
     };
 
     public static TheoryData<string, TokenType> DelimiterData() => new()
@@ -63,6 +65,8 @@ public class LexingTests
         { "2147483647", TokenType.Number },
         { "2147483648", TokenType.Number },
         { "99999999999", TokenType.Number },
+        { "0.5", TokenType.FloatLiteral },
+        { "003.50", TokenType.FloatLiteral },
     };
 
     public static TheoryData<string> StringLiteralData() => new()
@@ -186,6 +190,8 @@ public class LexingTests
         { "struct Point", [TokenType.Struct, TokenType.Identifier, TokenType.Eof] },
         { "struct Point { int x; }", [TokenType.Struct, TokenType.Identifier, TokenType.LBrace, TokenType.Int, TokenType.Identifier, TokenType.Semicolon, TokenType.RBrace, TokenType.Eof] },
         { "break;", [TokenType.Break, TokenType.Semicolon, TokenType.Eof] },
+        { "5.", [TokenType.Number, TokenType.Dot, TokenType.Eof] },
+        { ".5", [TokenType.Dot, TokenType.Number, TokenType.Eof] },
     };
 
     public static TheoryData<string, TokenType[]> InvalidCharacterData() => new()
@@ -193,7 +199,6 @@ public class LexingTests
         { "@", [TokenType.Error] },
         { "#", [TokenType.Error] },
         { "$", [TokenType.Error] },
-        { "%", [TokenType.Error] },
         { "^", [TokenType.Error] },
         { "~", [TokenType.Error] },
         { "?", [TokenType.Error] },

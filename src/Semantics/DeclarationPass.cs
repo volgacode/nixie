@@ -14,6 +14,10 @@ internal sealed class DeclarationPass : AbstractPass
     {
         AddBuiltin(new BuiltinFunction("printInt", AstType.Void, 1, 1));
         AddBuiltin(new BuiltinFunction("inputInt", AstType.Int, 0, 0));
+        AddBuiltin(new BuiltinFunction("printFloat", AstType.Void, 1, 1, AstType.Float));
+        AddBuiltin(new BuiltinFunction("inputFloat", AstType.Float, 0, 0));
+        AddBuiltin(new BuiltinFunction("toFloat", AstType.Float, 1, 1));
+        AddBuiltin(new BuiltinFunction("toInt", AstType.Int, 1, 1, AstType.Float));
         AddBuiltin(new BuiltinFunction("abs", AstType.Int, 1, 1));
         AddBuiltin(new BuiltinFunction("min", AstType.Int, 1, int.MaxValue));
         AddBuiltin(new BuiltinFunction("max", AstType.Int, 1, int.MaxValue));

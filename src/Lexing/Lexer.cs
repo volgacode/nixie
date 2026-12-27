@@ -52,6 +52,7 @@ public class Lexer(string source)
             '-' => MakeToken(TokenType.Minus),
             '*' => MakeToken(TokenType.Star),
             '/' => MakeToken(TokenType.Slash),
+            '%' => MakeToken(TokenType.Percent),
             '(' => MakeToken(TokenType.LParen),
             ')' => MakeToken(TokenType.RParen),
             '{' => MakeToken(TokenType.LBrace),
@@ -181,12 +182,25 @@ public class Lexer(string source)
 
     private Token ScanNumber()
     {
+        SkipDigits();
+
+        if (Peek() != '.' || !char.IsAsciiDigit(Peek(1)))
+        {
+            return MakeToken(TokenType.Number);
+        }
+
+        Advance();
+        SkipDigits();
+
+        return MakeToken(TokenType.FloatLiteral);
+    }
+
+    private void SkipDigits()
+    {
         while (char.IsAsciiDigit(Peek()))
         {
             Advance();
         }
-
-        return MakeToken(TokenType.Number);
     }
 
     private Token ScanString()

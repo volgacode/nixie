@@ -91,6 +91,28 @@ public class AcceptanceTests
         }
         """;
 
+    private const string Average = """
+        float average(float sum, int count) {
+            return sum / toFloat(count);
+        }
+
+        int main() {
+            int count = inputInt();
+            if (count <= 0) {
+                return 0;
+            }
+
+            float sum = 0.0;
+            for (int i = 0; i < count; i = i + 1) {
+                sum = sum + inputFloat();
+            }
+
+            float result = average(sum, count);
+            printFloat(result);
+            printInt(toInt(result));
+        }
+        """;
+
     public static TheoryData<string, string> BasicProgramData() => new()
     {
         { "int main() { }", string.Empty },
@@ -138,6 +160,52 @@ public class AcceptanceTests
         { "int main() { printInt(-(2 + 3)); }", "-5\n" },
         { "int main() { printInt(-2147483647 / 1); }", "-2147483647\n" },
         { "int main() { printInt(-2147483647 / -1); }", "2147483647\n" },
+    };
+
+    public static TheoryData<string, string> FloatArithmeticData() => new()
+    {
+        { "int main() { printFloat(0.0); }", "0\n" },
+        { "int main() { printFloat(12.50); }", "12.5\n" },
+        { "int main() { printFloat(-1.25); }", "-1.25\n" },
+        { "int main() { printFloat(5.5 - 2.25); }", "3.25\n" },
+        { "int main() { printFloat(1.5 + 2.0 * 0.5); }", "2.5\n" },
+        { "int main() { printFloat((1.5 + 2.0) * 0.5); }", "1.75\n" },
+        { "int main() { printInt(7 / 2); printFloat(7.0 / 2.0); }", "3\n3.5\n" },
+        { "int main() { float x = 1.25; x = -x * 2.0; printFloat(x); }", "-2.5\n" },
+        { "int main() { printFloat(16777216.0 + 1.0); }", "16777217\n" },
+    };
+
+    public static TheoryData<string, string> FloatComparisonData() => new()
+    {
+        { BranchOn("0.25 + 0.5 == 0.75"), "1\n" },
+        { BranchOn("1.25 != 1.5"), "1\n" },
+        { BranchOn("-1.5 < -1.25"), "1\n" },
+        { BranchOn("2.5 <= 2.5"), "1\n" },
+        { BranchOn("2.5 > 2.5"), "0\n" },
+        { BranchOn("1.25 >= 1.5"), "0\n" },
+    };
+
+    public static TheoryData<string, string> NumericConversionData() => new()
+    {
+        { "int main() { printFloat(toFloat(-5)); }", "-5\n" },
+        { "int main() { printFloat(toFloat(7 / 2)); }", "3\n" },
+        { "int main() { printFloat(toFloat(7) / 2.0); }", "3.5\n" },
+        { "int main() { printInt(toInt(3.75)); }", "3\n" },
+        { "int main() { printInt(toInt(-3.75)); }", "-3\n" },
+        { "int main() { printInt(toInt(-0.75)); }", "0\n" },
+        { "int main() { printInt(toInt(toFloat(2147483647))); }", "2147483647\n" },
+        { "int main() { printInt(toInt(toFloat(-2147483647))); }", "-2147483647\n" },
+        { "int main() { printInt(toInt(2147483647.75)); }", "2147483647\n" },
+        { "int main() { printInt(toInt(-2147483647.75)); }", "-2147483647\n" },
+    };
+
+    public static TheoryData<string, string> RemainderData() => new()
+    {
+        { "int main() { printInt(7 % 3); }", "1\n" },
+        { "int main() { printInt(-7 % 3); }", "-1\n" },
+        { "int main() { printInt(7 % -3); }", "1\n" },
+        { "int main() { printInt(6 % 3); }", "0\n" },
+        { "int main() { printInt(1 + 20 % 6 * 3); }", "7\n" },
     };
 
     public static TheoryData<string, string> BuiltinFunctionData() => new()
@@ -375,6 +443,8 @@ public class AcceptanceTests
         { IsLeapYear, "2025\n", "0\n" },
         { IsLeapYear, "1900\n", "0\n" },
         { IsLeapYear, "2000\n", "1\n" },
+        { Average, "2\n1.25\n2.25\n", "1.75\n1\n" },
+        { Average, "3\n-2.5\n-1.0\n-1.0\n", "-1.5\n-1\n" },
     };
 
     public static TheoryData<string, int, int, string> ProgramSyntaxErrorData() => new()
@@ -413,6 +483,12 @@ public class AcceptanceTests
         { "int main() { printInt(+1); }", 1, 23, "expression" },
         { "int main() { bool b = bool(1); }", 1, 23, "expression" },
         { "int main() { int x = int(true); }", 1, 22, "expression" },
+        { "int main() { printFloat(.5); }", 1, 25, "expression" },
+        { "int main() { printFloat(5.); }", 1, 26, "Expected ')'" },
+        { "int main() { printFloat(1.5e2); }", 1, 28, "Expected ')'" },
+        { "int main() { printFloat(" + new string('9', 310) + ".0); }", 1, 25, "out of range" },
+        { "int main() { int x = int(1.0); }", 1, 22, "expression" },
+        { "int main() { float x = float(1); }", 1, 24, "expression" },
     };
 
     public static TheoryData<string, int, int, string> IntegerLiteralErrorData() => new()
@@ -451,6 +527,12 @@ public class AcceptanceTests
         { "int main() { printInt(-1073741824 * 2); }", string.Empty, 1, 35, "overflow", string.Empty },
         { "int main() { printInt(2147483647 - -1); }", string.Empty, 1, 34, "overflow", string.Empty },
         { "int main() { printInt((-2147483647 - 1) + -1); }", string.Empty, 1, 36, "overflow", string.Empty },
+        { "int main() { 7 % 0; }", string.Empty, 1, 16, "zero", string.Empty },
+        { "int main() { 1.0 / 0.0; }", string.Empty, 1, 18, "zero", string.Empty },
+        { "int main() { 1.0 / -0.0; }", string.Empty, 1, 18, "zero", string.Empty },
+        { "int main() { inputFloat() * 2.0; }", "1e308\n", 1, 27, "Float overflow", string.Empty },
+        { "int main() { toInt(2147483648.0); }", string.Empty, 1, 14, "integer overflow", string.Empty },
+        { "int main() { toInt(-2147483648.0); }", string.Empty, 1, 14, "integer overflow", string.Empty },
     };
 
     public static TheoryData<string, string, int, int, string, string> InputErrorData() => new()
@@ -469,6 +551,17 @@ public class AcceptanceTests
         { "int main() { printInt(inputInt()); }", "-\n", 1, 23, "integer", string.Empty },
         { "int main() { printInt(inputInt()); }", "\u0661\u0662\n", 1, 23, "integer", string.Empty },
         { "int main() { printInt(inputInt()); }", "+ 42\n", 1, 23, "integer", string.Empty },
+        { "int main() { inputFloat(); }", string.Empty, 1, 14, "end of input", string.Empty },
+        { "int main() { inputFloat(); }", "\n", 1, 14, "invalid float", string.Empty },
+        { "int main() { inputFloat(); }", "1,5\n", 1, 14, "invalid float", string.Empty },
+        { "int main() { inputFloat(); }", ".5\n", 1, 14, "invalid float", string.Empty },
+        { "int main() { inputFloat(); }", "5.\n", 1, 14, "invalid float", string.Empty },
+        { "int main() { inputFloat(); }", "1e+\n", 1, 14, "invalid float", string.Empty },
+        { "int main() { inputFloat(); }", "NaN\n", 1, 14, "invalid float", string.Empty },
+        { "int main() { inputFloat(); }", "Infinity\n", 1, 14, "invalid float", string.Empty },
+        { "int main() { inputFloat(); }", "1e309\n", 1, 14, "invalid float", string.Empty },
+        { "int main() { inputFloat(); }", "1\0\n", 1, 14, "invalid float", string.Empty },
+        { "int main() { inputFloat(); }", "\u0661.5\n", 1, 14, "invalid float", string.Empty },
     };
 
     public static TheoryData<string, int, int, string> SemanticErrorData() => new()
@@ -512,10 +605,10 @@ public class AcceptanceTests
     public static TheoryData<string, int, int, string> BooleanOperatorErrorData() => new()
     {
         { "int main() { !1; }", 1, 15, "Expected Bool but found Int" },
-        { "int main() { -true; }", 1, 15, "Expected Int but found Bool" },
-        { "int main() { true + 1; }", 1, 14, "Expected Int but found Bool" },
+        { "int main() { -true; }", 1, 15, "Expected Int or Float but found Bool" },
+        { "int main() { true + 1; }", 1, 14, "Expected Int or Float but found Bool" },
         { "int main() { 1 < false; }", 1, 18, "Expected Int but found Bool" },
-        { "int main() { true == false; }", 1, 14, "Expected Int but found Bool" },
+        { "int main() { true == false; }", 1, 14, "Expected Int or Float but found Bool" },
         { "int main() { 1 && true; }", 1, 14, "Expected Bool but found Int" },
         { "int main() { 0 || false; }", 1, 14, "Expected Bool but found Int" },
         { "int main() { false && 1; }", 1, 23, "Expected Bool but found Int" },
@@ -523,6 +616,53 @@ public class AcceptanceTests
         { "int main() { false && printInt(1); }", 1, 23, "void" },
         { "int main() { true || missing; }", 1, 22, "unknown variable" },
         { "int main() { printInt(inputInt());\n    false && !1; }", 2, 15, "Expected Bool but found Int" },
+    };
+
+    public static TheoryData<string, int, int, string> NumericTypeErrorData() => new()
+    {
+        { "int main() { float x = 1; }", 1, 24, "Expected Float but found Int" },
+        { "int main() { int x = 1.0; }", 1, 22, "Expected Int but found Float" },
+        { "int main() { float x = 0.0; x = 1; }", 1, 33, "Expected Float but found Int" },
+        { "int main() { int x = 0; x = 1.0; }", 1, 29, "Expected Int but found Float" },
+        { "int main() { float x = true; }", 1, 24, "Expected Float but found Bool" },
+        { "int main() { bool b = 1.0; }", 1, 23, "Expected Bool but found Float" },
+        { "int main() { printInt(inputInt());\n    1 + 2.0; }", 2, 9, "Expected Int but found Float" },
+        { "int main() { 2.0 - 1; }", 1, 20, "Expected Float but found Int" },
+        { "int main() { 2 * 1.5; }", 1, 18, "Expected Int but found Float" },
+        { "int main() { 3.0 / 2; }", 1, 20, "Expected Float but found Int" },
+        { "int main() { 3.0 % 2.0; }", 1, 14, "Expected Int but found Float" },
+        { "int main() { 3 % 2.0; }", 1, 18, "Expected Int but found Float" },
+        { "int main() { 1 == 1.0; }", 1, 19, "Expected Int but found Float" },
+        { "int main() { 1.0 < 2; }", 1, 20, "Expected Float but found Int" },
+        { "int main() { if (1.0) {} }", 1, 18, "Expected Bool but found Float" },
+        { "int main() { !1.0; }", 1, 15, "Expected Bool but found Float" },
+        { "int main() { false && 1.0; }", 1, 23, "Expected Bool but found Float" },
+        { "int main() { true || 0.0; }", 1, 22, "Expected Bool but found Float" },
+    };
+
+    public static TheoryData<string, int, int, string> NumericFunctionErrorData() => new()
+    {
+        { "int main() { toFloat(1.0); }", 1, 22, "Expected Int but found Float" },
+        { "int main() { toInt(1); }", 1, 20, "Expected Float but found Int" },
+        { "int main() { toFloat(true); }", 1, 22, "Expected Int but found Bool" },
+        { "int main() { toInt(false); }", 1, 20, "Expected Float but found Bool" },
+        { "int main() { printFloat(1); }", 1, 25, "Expected Float but found Int" },
+        { "int main() { printInt(1.0); }", 1, 23, "Expected Int but found Float" },
+        { "int main() { abs(1.0); }", 1, 18, "Expected Int but found Float" },
+        { "int main() { min(1, 2.0); }", 1, 21, "Expected Int but found Float" },
+        { "int main() { max(1.0, 2); }", 1, 18, "Expected Int but found Float" },
+        { "int main() { toInt(printFloat(1.0)); }", 1, 20, "void" },
+        { "int main() { toInt(); }", 1, 14, "argument count" },
+        { "int main() { toFloat(1, 2); }", 1, 14, "argument count" },
+        { "int main() { inputFloat(1); }", 1, 14, "argument count" },
+        { "int main() { printFloat(); }", 1, 14, "argument count" },
+        { "void f(float x) {} int main() { f(1); }", 1, 35, "Expected Float but found Int" },
+        { "void f(int x) {} int main() { f(1.0); }", 1, 33, "Expected Int but found Float" },
+        { "float f() { return 1; } int main() {}", 1, 20, "Expected Float but found Int" },
+        { "int f() { return 1.0; } int main() {}", 1, 18, "Expected Int but found Float" },
+        { "float f() { return; } int main() {}", 1, 13, "return value" },
+        { "float f(bool b) { if (b) { return 1.0; } } int main() {}", 1, 7, "does not return" },
+        { "float main() { return 0.0; }", 1, 7, "int main()" },
     };
 
     public static TheoryData<string, int, int, string> FunctionCallErrorData() => new()
@@ -611,6 +751,9 @@ public class AcceptanceTests
         { "int main() { printInt(inputInt()); }", "1\n2\n3\n", "1\n", "2\n3\n" },
         { "int main() { printInt(inputInt()); }", "-5\r\n7\r\n", "-5\n", "7\r\n" },
         { "int main() { printInt(inputInt()); }", "1\r2\n", "1\n", "2\n" },
+        { "int main() { printFloat(inputFloat()); }", "12.5\n7\n", "12.5\n", "7\n" },
+        { "int main() { printFloat(inputFloat()); }", "  -0.25  \r\n8\n", "-0.25\n", "8\n" },
+        { "int main() { printFloat(inputFloat() - inputFloat()); }", "4.5\n1.25\n9\n", "3.25\n", "9\n" },
     };
 
     public static TheoryData<string, string, int, int, string, string, string, string> FrontEndStopsBeforeExecutionData() => new()
@@ -734,6 +877,10 @@ public class AcceptanceTests
     [Theory]
     [MemberData(nameof(BasicProgramData))]
     [MemberData(nameof(ArithmeticData))]
+    [MemberData(nameof(FloatArithmeticData))]
+    [MemberData(nameof(FloatComparisonData))]
+    [MemberData(nameof(NumericConversionData))]
+    [MemberData(nameof(RemainderData))]
     [MemberData(nameof(BuiltinFunctionData))]
     [MemberData(nameof(VariableAndScopeData))]
     [MemberData(nameof(UserFunctionData))]
@@ -811,6 +958,8 @@ public class AcceptanceTests
     [MemberData(nameof(SemanticErrorData))]
     [MemberData(nameof(BooleanTypeErrorData))]
     [MemberData(nameof(BooleanOperatorErrorData))]
+    [MemberData(nameof(NumericTypeErrorData))]
+    [MemberData(nameof(NumericFunctionErrorData))]
     [MemberData(nameof(FunctionCallErrorData))]
     [MemberData(nameof(NameResolutionErrorData))]
     [MemberData(nameof(ReturnAndVoidErrorData))]

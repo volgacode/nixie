@@ -79,6 +79,7 @@ public class ParserTests
         { "int main() { return 8 <= 2; }", BinaryOperator.LessOrEqual },
         { "int main() { return 8 > 2; }", BinaryOperator.Greater },
         { "int main() { return 8 >= 2; }", BinaryOperator.GreaterOrEqual },
+        { "int main() { return 8 % 2; }", BinaryOperator.Remainder },
     };
 
     public static TheoryData<string, int> UnaryOperatorData() => new()
@@ -126,8 +127,8 @@ public class ParserTests
         { "int main() { f(x = 2); }", 1, 18, "Expected ')' but found '='" },
         { "int main() { f(1,); }", 1, 18, "Expected expression but found ')'" },
         { "int main() { return 1 }", 1, 23, "Expected ';' but found '}'" },
-        { "int f(int x,) {} int main() {}", 1, 13, "Expected 'int' or 'bool' but found ')'" },
-        { "int f(void x) {} int main() {}", 1, 7, "Expected 'int' or 'bool' but found 'void'" },
+        { "int f(int x,) {} int main() {}", 1, 13, "Expected 'int', 'float' or 'bool' but found ')'" },
+        { "int f(void x) {} int main() {}", 1, 7, "Expected 'int', 'float' or 'bool' but found 'void'" },
         { "int main() { return 2147483648; }", 1, 21, "Integer literal '2147483648' is out of range" },
         { "int main() { return -2147483648; }", 1, 22, "Integer literal '2147483648' is out of range" },
         { "int main() { int = 1; }", 1, 18, "Expected identifier but found '='" },

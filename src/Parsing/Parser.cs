@@ -35,12 +35,17 @@ public class Parser(string source)
 
     private AstType ParseDataType()
     {
-        if (!CheckDataType())
+        AstType type = Peek().Type switch
         {
-            throw UnexpectedToken("'int' or 'bool'");
-        }
+            TokenType.Int => AstType.Int,
+            TokenType.Float => AstType.Float,
+            TokenType.Bool => AstType.Bool,
+            _ => throw UnexpectedToken("'int', 'float' or 'bool'"),
+        };
 
-        return Advance().Type == TokenType.Int ? AstType.Int : AstType.Bool;
+        Skip();
+
+        return type;
     }
 
     private AstType ParseReturnType()
@@ -53,7 +58,7 @@ public class Parser(string source)
 
         if (!CheckDataType())
         {
-            throw UnexpectedToken("'int', 'bool' or 'void'");
+            throw UnexpectedToken("'int', 'float', 'bool' or 'void'");
         }
 
         return ParseDataType();
@@ -123,7 +128,8 @@ public class Parser(string source)
         return Peek().Type switch
         {
             TokenType.LBrace => ParseBlock(),
-            TokenType.Int or TokenType.Bool => new DeclarationStatement(ParseVariableDeclaration()),
+            TokenType.Int or TokenType.Float or TokenType.Bool
+                => new DeclarationStatement(ParseVariableDeclaration()),
             TokenType.If => ParseIfStatement(),
             TokenType.While => ParseWhileStatement(),
             TokenType.For => ParseForStatement(),
@@ -342,21 +348,30 @@ public class Parser(string source)
 
     private Expression ParseMultiplicativeTail(Expression left)
     {
-        while (Check(TokenType.Star) || Check(TokenType.Slash))
+        while (true)
         {
-            Token op = Advance();
+            Token op = Peek();
 
-            BinaryOperator operation = op.Type == TokenType.Star
-                ? BinaryOperator.Multiply
-                : BinaryOperator.Divide;
+            BinaryOperator? operation = op.Type switch
+            {
+                TokenType.Star => BinaryOperator.Multiply,
+                TokenType.Slash => BinaryOperator.Divide,
+                TokenType.Percent => BinaryOperator.Remainder,
+                _ => null,
+            };
+
+            if (operation is null)
+            {
+                return left;
+            }
+
+            Skip();
 
             Expression right = ParseUnaryExpression();
 
             left = new BinaryExpression(
-                left, operation, right, op.Position);
+                left, operation.Value, right, op.Position);
         }
-
-        return left;
     }
 
     private Expression ParseAdditiveTail(Expression left)
@@ -412,6 +427,11 @@ public class Parser(string source)
                 literal.Type == TokenType.True, literal.Position);
         }
 
+        if (Check(TokenType.FloatLiteral))
+        {
+            return ParseFloatLiteral();
+        }
+
         if (Check(TokenType.Number))
         {
             return ParseIntegerLiteral();
@@ -429,6 +449,25 @@ public class Parser(string source)
         }
 
         throw UnexpectedToken("expression");
+    }
+
+    private FloatLiteral ParseFloatLiteral()
+    {
+        Token number = Advance();
+
+        if (!double.TryParse(
+                number.Lexeme,
+                NumberStyles.AllowDecimalPoint,
+                CultureInfo.InvariantCulture,
+                out double value)
+            || !double.IsFinite(value))
+        {
+            throw new SyntaxError(
+                $"Float literal '{number.Lexeme}' is out of range",
+                number.Position);
+        }
+
+        return new FloatLiteral(value, number.Position);
     }
 
     private IntegerLiteral ParseIntegerLiteral()
@@ -567,6 +606,6 @@ public class Parser(string source)
 
     private bool CheckDataType()
     {
-        return Peek().Type is TokenType.Int or TokenType.Bool;
+        return Peek().Type is TokenType.Int or TokenType.Float or TokenType.Bool;
     }
 }
