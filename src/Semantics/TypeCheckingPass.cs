@@ -20,7 +20,7 @@ internal sealed class TypeCheckingPass : AbstractPass
     public override void Visit(VariableDeclaration node)
     {
         base.Visit(node);
-        RequireType(node.Initializer, node.VariableType);
+        RequireType(node.Initializer, node.ValueType);
     }
 
     public override void Visit(AssignmentStatement node)

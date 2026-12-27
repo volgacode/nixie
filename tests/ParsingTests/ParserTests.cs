@@ -202,7 +202,7 @@ public class ParserTests
         Assert.Equal(expectedReturnType, function.ReturnType);
         Assert.Empty(function.Body.Statements);
         Assert.Equal(expectedParameterNames, function.Parameters.Select(parameter => parameter.Name));
-        Assert.All(function.Parameters, parameter => Assert.Equal(AstType.Int, parameter.ParameterType));
+        Assert.All(function.Parameters, parameter => Assert.Equal(AstType.Int, parameter.ValueType));
     }
 
     [Theory]
@@ -219,7 +219,7 @@ public class ParserTests
         DeclarationStatement statement = Assert.IsType<DeclarationStatement>(main.Body.Statements[0]);
         VariableDeclaration declaration = statement.Declaration;
         Assert.Equal(expectedName, declaration.Name);
-        Assert.Equal(AstType.Int, declaration.VariableType);
+        Assert.Equal(AstType.Int, declaration.ValueType);
         Assert.Equal(expectedInitializer, Assert.IsType<IntegerLiteral>(declaration.Initializer).Value);
         AssignmentStatement assignment = Assert.IsType<AssignmentStatement>(main.Body.Statements[1]);
         Assert.Equal(expectedName, assignment.Name);
@@ -341,7 +341,7 @@ public class ParserTests
                 declaration.Parameters.Select(parameter => parameter.Name));
             Assert.All(
                 declaration.Parameters,
-                parameter => Assert.Equal(AstType.Int, parameter.ParameterType));
+                parameter => Assert.Equal(AstType.Int, parameter.ValueType));
             Assert.Empty(declaration.Body.Statements);
         });
     }

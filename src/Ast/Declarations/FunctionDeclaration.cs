@@ -28,7 +28,7 @@ public sealed class FunctionDeclaration(
 
     public AstType GetParameterType(int index)
     {
-        return Parameters[index].ParameterType;
+        return Parameters[index].ValueType;
     }
 
     public override void Accept(IAstVisitor visitor)

@@ -11,8 +11,6 @@ public sealed class VariableDeclaration(
     SourcePosition position)
     : LocalDeclaration(name, variableType, position)
 {
-    public AstType VariableType => ValueType;
-
     public Expression Initializer { get; } = initializer;
 
     public override void Accept(IAstVisitor visitor)

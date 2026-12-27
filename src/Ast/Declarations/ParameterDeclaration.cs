@@ -8,8 +8,6 @@ public sealed class ParameterDeclaration(
     SourcePosition position)
     : LocalDeclaration(name, parameterType, position)
 {
-    public AstType ParameterType => ValueType;
-
     public override void Accept(IAstVisitor visitor)
     {
         visitor.Visit(this);
