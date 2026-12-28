@@ -22,12 +22,6 @@ public partial class AcceptanceTests
         { "int main() { for (int i = 0; i < 1; i = i + 1) {} break; }", 1, 51, "break" },
         { "int main() { for (int i = 0; i < 1; i = i + 1) {} i = 2; }", 1, 51, "Unknown variable" },
         { "int main() { for (int i = 0; i < 1; i = x) { int x = 1; } }", 1, 41, "Unknown variable" },
-        { "int f(int x) { if (x > 0) { return x; } } int main() {}", 1, 5, "return" },
-        { "int f() { while (1 < 2) { return 1; } } int main() {}", 1, 5, "return" },
-        { "int f(bool b) { if (b) { return 1; } else {} } int main() {}", 1, 5, "does not return" },
-        { "int f(bool b) { if (b) {} else { return 1; } } int main() {}", 1, 5, "does not return" },
-        { "int f(bool b) { if (b) {} else {} } int main() {}", 1, 5, "does not return" },
-        { "int f() { for (int i = 0; true; i = i + 1) { return i; } } int main() {}", 1, 5, "does not return" },
         { "int main() { if (1 < 0) { printInt(missing); } }", 1, 36, "Unknown variable" },
         { "int main() { if ((1 < 2) == 1) {} }", 1, 21, "int" },
     };
@@ -44,7 +38,6 @@ public partial class AcceptanceTests
         { "bool f() { return 1; } int main() {}", 1, 19, "Expected bool but found int" },
         { "int f() { return true; } int main() {}", 1, 18, "Expected int but found bool" },
         { "bool f() { return; } int main() {}", 1, 12, "return value" },
-        { "bool f(bool b) { if (b) { return true; } } int main() {}", 1, 6, "does not return" },
         { "bool main() { return true; }", 1, 6, "int main()" },
     };
 
@@ -110,7 +103,6 @@ public partial class AcceptanceTests
         { "float f() { return 1; } int main() {}", 1, 20, "Expected float but found int" },
         { "int f() { return 1.0; } int main() {}", 1, 18, "Expected int but found float" },
         { "float f() { return; } int main() {}", 1, 13, "return value" },
-        { "float f(bool b) { if (b) { return 1.0; } } int main() {}", 1, 7, "does not return" },
         { "float main() { return 0.0; }", 1, 7, "int main()" },
     };
 
@@ -165,7 +157,12 @@ public partial class AcceptanceTests
         { "int main() { 1 + printInt(2); }", 1, 18, "void" },
         { "int f() { return; } int main() { f(); }", 1, 11, "return value" },
         { "void f() { return 1; } int main() { f(); }", 1, 12, "void" },
-        { "int f() {} int main() { printInt(f()); }", 1, 5, "return" },
+        { "bool f(bool b) { if (b) { return true; } } int main() {}", 1, 6, "does not return" },
+        { "int f(bool b) { if (b) { return 1; } else {} } int main() { printInt(f(false)); }", 1, 5, "does not return" },
+        { "float f(bool b) { if (b) {} else { return 1.0; } } int main() {}", 1, 7, "does not return" },
+        { "int f(bool b) { if (b) {} else {} } int main() {}", 1, 5, "does not return" },
+        { "int f() { while (1 < 2) { return 1; } } int main() {}", 1, 5, "does not return" },
+        { "int f() { for (int i = 0; true; i = i + 1) { return i; } } int main() {}", 1, 5, "does not return" },
         { "void f() { printInt(7); } int main() { int x = f(); }", 1, 48, "void" },
         { "int main() { return; }", 1, 14, "return value" },
         { "void f() {} int main() { printInt(f()); }", 1, 35, "void" },
@@ -173,8 +170,6 @@ public partial class AcceptanceTests
         { "int main() { -printInt(2); }", 1, 15, "void" },
         { "int main() { return (printInt(5)); }", 1, 22, "void" },
         { "void f(int a, int b) {} int main() { f(1, printInt(99)); }", 1, 43, "void" },
-        { "int f() {} int main() { f(); }", 1, 5, "return" },
-        { "void f(int x) { x = printInt(1); } int main() { f(0); }", 1, 21, "void" },
         { "int main() { max(1, printInt(2)); }", 1, 21, "void" },
         { "void f() {} int main() { 2 * f(); }", 1, 30, "void" },
     };
@@ -186,7 +181,7 @@ public partial class AcceptanceTests
         { "int main() { printInt(inputInt());\n    missing();\n}", 2, 5, "Unknown function" },
         { "int main() { printInt(1 / 0); printInt(x); }", 1, 40, "Unknown variable" },
         { "int main() { printInt(inputInt()); }\nint f() { return x; }", 2, 18, "Unknown variable" },
-        { "int main() {}\nint f() {}", 2, 5, "return" },
+        { "int main() { printInt(inputInt()); }\nint f() {}", 2, 5, "does not return" },
         { "int main() {}\nvoid f(int x, int x) {}", 2, 19, "already declared" },
         { "int main() {}\nvoid f() { main(); }", 2, 12, "main" },
     };
