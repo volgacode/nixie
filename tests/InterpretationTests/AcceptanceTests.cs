@@ -26,9 +26,7 @@ public partial class AcceptanceTests
     {
         InterpreterTestRunner.RunResult result = InterpreterTestRunner.RunSource(source);
 
-        Assert.Equal(0, result.ExitCode);
-        Assert.Equal(expectedOutput, result.Output);
-        Assert.Equal(string.Empty, result.Error);
+        AssertSuccessfulRun(result, expectedOutput);
     }
 
     [Theory]
@@ -39,9 +37,7 @@ public partial class AcceptanceTests
     {
         InterpreterTestRunner.RunResult result = InterpreterTestRunner.RunSource(source, input);
 
-        Assert.Equal(0, result.ExitCode);
-        Assert.Equal(expectedOutput, result.Output);
-        Assert.Equal(string.Empty, result.Error);
+        AssertSuccessfulRun(result, expectedOutput);
     }
 
     [Theory]
@@ -111,16 +107,27 @@ public partial class AcceptanceTests
 
     [Theory]
     [MemberData(nameof(ReadConsumptionData))]
-    [MemberData(nameof(ShortCircuitData))]
-    public void Run_Read_ConsumesOneLinePerCall(string source, string input, string expectedOutput, string expectedRemainingInput)
+    public void Run_Read_ConsumesOneLinePerCall(
+        string source, string input, string expectedOutput, string expectedRemainingInput)
     {
         using StringReader stdin = new(input);
 
         InterpreterTestRunner.RunResult result = InterpreterTestRunner.RunSource(source, stdin);
 
-        Assert.Equal(0, result.ExitCode);
-        Assert.Equal(expectedOutput, result.Output);
-        Assert.Equal(string.Empty, result.Error);
+        AssertSuccessfulRun(result, expectedOutput);
+        Assert.Equal(expectedRemainingInput, stdin.ReadToEnd());
+    }
+
+    [Theory]
+    [MemberData(nameof(ShortCircuitData))]
+    public void Run_LogicalOperators_EvaluateRightOperandOnlyWhenNeeded(
+        string source, string input, string expectedOutput, string expectedRemainingInput)
+    {
+        using StringReader stdin = new(input);
+
+        InterpreterTestRunner.RunResult result = InterpreterTestRunner.RunSource(source, stdin);
+
+        AssertSuccessfulRun(result, expectedOutput);
         Assert.Equal(expectedRemainingInput, stdin.ReadToEnd());
     }
 
@@ -150,6 +157,14 @@ public partial class AcceptanceTests
     private static string BranchOn(string condition)
     {
         return $"int main() {{ if ({condition}) {{ printInt(1); }} else {{ printInt(0); }} }}";
+    }
+
+    private static void AssertSuccessfulRun(
+        InterpreterTestRunner.RunResult result, string expectedOutput)
+    {
+        Assert.Equal(0, result.ExitCode);
+        Assert.Equal(expectedOutput, result.Output);
+        Assert.Equal(string.Empty, result.Error);
     }
 
     private static void AssertDiagnostic(

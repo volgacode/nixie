@@ -62,17 +62,18 @@ internal sealed class NameResolutionPass(
 
     public override void Visit(CallExpression node)
     {
-        if (node.Name == "main")
+        if (node.Name == ProgramNode.EntryPointName)
         {
             throw new SemanticError(
-                "Calling 'main' is not allowed", node.Position);
+                $"Calling '{ProgramNode.EntryPointName}' is not allowed",
+                node.Position);
         }
 
         if (!functions.TryGetValue(node.Name, out IFunctionSymbol? function))
         {
             string message = FindLocal(node.Name) is null
                 ? $"Unknown function '{node.Name}'"
-                : $"'{node.Name}' is not a function";
+                : $"Name '{node.Name}' is not a function";
 
             throw new SemanticError(message, node.Position);
         }
@@ -105,7 +106,8 @@ internal sealed class NameResolutionPass(
     {
         if (functions.ContainsKey(name))
         {
-            throw new SemanticError($"'{name}' is not a variable", position);
+            throw new SemanticError(
+                $"Name '{name}' is not a variable", position);
         }
 
         return FindLocal(name)

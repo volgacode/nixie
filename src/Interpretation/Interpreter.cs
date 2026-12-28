@@ -40,7 +40,7 @@ public static class Interpreter
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException or ArgumentException or NotSupportedException)
         {
-            stderr.WriteLine($"{path}: cannot read file");
+            stderr.WriteLine($"{path}: Cannot read file");
             return ExitUsageError;
         }
 

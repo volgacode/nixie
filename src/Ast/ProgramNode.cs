@@ -9,6 +9,8 @@ public sealed class ProgramNode(
     SourcePosition position)
     : AstNode(position)
 {
+    public const string EntryPointName = "main";
+
     public IReadOnlyList<FunctionDeclaration> Declarations { get; } =
         Array.AsReadOnly(declarations.ToArray());
 
