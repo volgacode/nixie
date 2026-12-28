@@ -78,7 +78,7 @@ public partial class AcceptanceTests
 
     private const string IsLeapYear = """
         bool divides(int year, int divisor) {
-            return year / divisor * divisor == year;
+            return year % divisor == 0;
         }
 
         bool isLeapYear(int year) {
