@@ -169,5 +169,46 @@ public partial class AcceptanceTests
         { "void f() { { return; } printInt(99); } int main() { f(); printInt(1); }", "1\n" },
         { "int main() { printInt(1); return 0; printInt(2); }", "1\n" },
         { "void f() { return; } int main() { f(); printInt(7); }", "7\n" },
+        {
+            """
+            int f(int x) {
+                while (x > 0) {
+                    x = x - 1;
+                    return x;
+                }
+                return -1;
+            }
+
+            int main() {
+                int x = 4;
+                printInt(f(x));
+                printInt(x);
+            }
+            """,
+            "3\n4\n"
+        },
+        {
+            """
+            int step(int i) {
+                printInt(i);
+                return i + 1;
+            }
+
+            int f() {
+                for (int i = 1; i <= 3; i = step(i)) {
+                    if (i == 2) {
+                        return i;
+                    }
+                }
+                return -1;
+            }
+
+            int main() {
+                printInt(f());
+                printInt(7);
+            }
+            """,
+            "1\n2\n7\n"
+        },
     };
 }

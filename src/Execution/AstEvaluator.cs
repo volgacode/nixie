@@ -36,7 +36,6 @@ public sealed class AstEvaluator : IAstVisitor
             ?? throw new InvalidOperationException(
                 "Semantic analysis is required before execution");
 
-        _values.Clear();
         _ = InvokeFunction(main);
     }
 
@@ -173,7 +172,13 @@ public sealed class AstEvaluator : IAstVisitor
             return;
         }
 
-        InvokeBuiltin(node);
+        if (node.Target is BuiltinFunction builtin)
+        {
+            InvokeBuiltin(builtin.Kind, node);
+            return;
+        }
+
+        throw new InvalidOperationException($"Unresolved function '{node.Name}'");
     }
 
     public void Visit(IfStatement node)
@@ -248,53 +253,61 @@ public sealed class AstEvaluator : IAstVisitor
         return _values.Pop();
     }
 
-    private void InvokeBuiltin(CallExpression node)
+    private void InvokeBuiltin(BuiltinKind kind, CallExpression node)
     {
         RuntimeValue[] arguments = EvaluateArguments(node.Arguments);
 
-        if (node.Name == BuiltinNames.PrintInt)
+        switch (kind)
         {
-            _output.Write(arguments[0].AsInt.ToString(CultureInfo.InvariantCulture) + "\n");
-            return;
+            case BuiltinKind.PrintInt:
+                _output.Write(arguments[0].AsInt.ToString(CultureInfo.InvariantCulture) + "\n");
+                return;
+            case BuiltinKind.InputInt:
+                _values.Push(new RuntimeValue(ReadInteger(node)));
+                return;
+            case BuiltinKind.PrintFloat:
+                PrintFloat(arguments[0].AsFloat);
+                return;
+            case BuiltinKind.InputFloat:
+                _values.Push(new RuntimeValue(ReadFloat(node)));
+                return;
+            case BuiltinKind.ToFloat:
+                _values.Push(new RuntimeValue((double)arguments[0].AsInt));
+                return;
+            case BuiltinKind.ToInt:
+                _values.Push(new RuntimeValue(ToInteger(arguments[0].AsFloat, node)));
+                return;
+            case BuiltinKind.Abs:
+                _values.Push(new RuntimeValue(Math.Abs(arguments[0].AsInt)));
+                return;
+            case BuiltinKind.Min:
+                _values.Push(new RuntimeValue(arguments.Min(static x => x.AsInt)));
+                return;
+            case BuiltinKind.Max:
+                _values.Push(new RuntimeValue(arguments.Max(static x => x.AsInt)));
+                return;
+            default:
+                throw new InvalidOperationException($"Unexpected builtin '{kind}'");
         }
-
-        if (node.Name == BuiltinNames.PrintFloat)
-        {
-            double value = arguments[0].AsFloat;
-
-            string text = value == 0
-                ? "0"
-                : value.ToString("R", CultureInfo.InvariantCulture);
-
-            _output.Write(text + "\n");
-            return;
-        }
-
-        RuntimeValue result = node.Name switch
-        {
-            BuiltinNames.InputInt => new RuntimeValue(ReadInteger(node.Position)),
-            BuiltinNames.InputFloat => new RuntimeValue(ReadFloat(node.Position)),
-            BuiltinNames.ToFloat => new RuntimeValue((double)arguments[0].AsInt),
-            BuiltinNames.ToInt => new RuntimeValue(ToInteger(arguments[0].AsFloat, node.Position)),
-            BuiltinNames.Abs => new RuntimeValue(Math.Abs(arguments[0].AsInt)),
-            BuiltinNames.Min => new RuntimeValue(arguments.Min(static x => x.AsInt)),
-            BuiltinNames.Max => new RuntimeValue(arguments.Max(static x => x.AsInt)),
-
-            _ => throw new InvalidOperationException(
-                $"Unexpected builtin '{node.Name}'"),
-        };
-
-        _values.Push(result);
     }
 
-    private static int ToInteger(double value, SourcePosition position)
+    private void PrintFloat(double value)
+    {
+        string text = value == 0
+            ? "0"
+            : value.ToString("R", CultureInfo.InvariantCulture);
+
+        _output.Write(text + "\n");
+    }
+
+    private static int ToInteger(double value, CallExpression node)
     {
         double truncated = Math.Truncate(value);
 
         if (truncated < MinIntegerValue || truncated > int.MaxValue)
         {
             throw new RuntimeError(
-                $"{BuiltinNames.ToInt}(): integer overflow", position);
+                $"Integer overflow in {node.Name}()", node.Position);
         }
 
         return (int)truncated;
@@ -321,8 +334,7 @@ public sealed class AstEvaluator : IAstVisitor
         {
             function.Accept(this);
 
-            return frame.ReturnValue
-                ?? (function.Name == "main" ? new RuntimeValue(0) : null);
+            return frame.ReturnValue;
         }
         finally
         {
@@ -368,34 +380,34 @@ public sealed class AstEvaluator : IAstVisitor
         return new RuntimeValue((int)result);
     }
 
-    private string ReadNumberLine(string name, SourcePosition position)
+    private string ReadNumberLine(CallExpression node)
     {
         string line = _input.ReadLine()
             ?? throw new RuntimeError(
-                $"{name}(): unexpected end of input", position);
+                $"Unexpected end of input in {node.Name}()", node.Position);
 
         return line.Trim(' ', '\t', '\n', '\r', '\f');
     }
 
-    private double ReadFloat(SourcePosition position)
+    private double ReadFloat(CallExpression node)
     {
-        string text = ReadNumberLine(BuiltinNames.InputFloat, position);
+        string text = ReadNumberLine(node);
 
         if (!FloatInputPattern.IsMatch(text)
             || !double.TryParse(text, NumberStyles.Float, CultureInfo.InvariantCulture, out double value)
             || !double.IsFinite(value))
         {
             throw new RuntimeError(
-                $"{BuiltinNames.InputFloat}(): invalid float",
-                position);
+                $"Invalid float input for {node.Name}()",
+                node.Position);
         }
 
         return value;
     }
 
-    private int ReadInteger(SourcePosition position)
+    private int ReadInteger(CallExpression node)
     {
-        string text = ReadNumberLine(BuiltinNames.InputInt, position);
+        string text = ReadNumberLine(node);
 
         if (text.Contains('\0')
             || !int.TryParse(
@@ -406,8 +418,8 @@ public sealed class AstEvaluator : IAstVisitor
             || value < MinIntegerValue)
         {
             throw new RuntimeError(
-                $"{BuiltinNames.InputInt}(): input line is not a valid symmetric 32-bit integer",
-                position);
+                $"Invalid input for {node.Name}(), expected a symmetric 32-bit integer",
+                node.Position);
         }
 
         return value;
@@ -437,7 +449,7 @@ public sealed class AstEvaluator : IAstVisitor
     {
         if (!double.IsFinite(result))
         {
-            throw new RuntimeError("float overflow", position);
+            throw new RuntimeError("Floating-point overflow", position);
         }
 
         return new RuntimeValue(result);

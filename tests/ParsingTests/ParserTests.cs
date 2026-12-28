@@ -18,6 +18,7 @@ public class ParserTests
         { "void show(int x) {} int main() {} int f(int a, int b) {}", new[] { "show", "main", "f" } },
         { "int main() {} void show(int x) {} int f(int a, int b) {}", new[] { "main", "show", "f" } },
         { "void show(int x) {} int f(int a, int b) {} int main() {}", new[] { "show", "f", "main" } },
+        { "int main() {} int main() {}", new[] { "main", "main" } },
     };
 
     public static TheoryData<string, string, AstType, string[]> FunctionDeclarationData() => new()
@@ -27,6 +28,9 @@ public class ParserTests
         { "int f(int a, int b) {}", "f", AstType.Int, new[] { "a", "b" } },
         { "void reset() {}", "reset", AstType.Void, Array.Empty<string>() },
         { "int sum(int a, int b, int c) {}", "sum", AstType.Int, new[] { "a", "b", "c" } },
+        { "int f() {}", "f", AstType.Int, Array.Empty<string>() },
+        { "void main() {}", "main", AstType.Void, Array.Empty<string>() },
+        { "int main(int x) {}", "main", AstType.Int, new[] { "x" } },
     };
 
     public static TheoryData<string, string, int, BinaryOperator, int> VariableAndAssignmentData() => new()
@@ -35,10 +39,14 @@ public class ParserTests
         { "int main() { int value = 10; value = value - 3; printInt(value); }", "value", 10, BinaryOperator.Subtract, 3 },
     };
 
-    public static TheoryData<string, int, int> NestedBlocksAndReturnData() => new()
+    public static TheoryData<string, int> SingleNestedBlockData() => new()
     {
-        { "void f() { { return; } } int main() { {} return 0; }", 1, 0 },
-        { "void f() { { { return; } } } int main() { {} return 42; }", 2, 42 },
+        { "void f() { { return; } } int main() { {} return 0; }", 0 },
+    };
+
+    public static TheoryData<string, int> DoubleNestedBlockData() => new()
+    {
+        { "void f() { { { return; } } } int main() { {} return 42; }", 42 },
     };
 
     public static TheoryData<string, string, int, string, int> FunctionCallData() => new()
@@ -47,17 +55,15 @@ public class ParserTests
         { "int main() { printInt(min(inputInt(), 10, abs(5))); }", "min", 10, "abs", 5 },
     };
 
-    public static TheoryData<string, Type> StatementData() => new()
+    public static TheoryData<string> ExpressionStatementData() => new()
     {
-        { "int main() { x = 5; }", typeof(AssignmentStatement) },
-        { "int main() { x; }", typeof(ExpressionStatement) },
-        { "int main() { x + 5; }", typeof(ExpressionStatement) },
-        { "int main() { x * 5; }", typeof(ExpressionStatement) },
-        { "int main() { (x); }", typeof(ExpressionStatement) },
-        { "int main() { f(); }", typeof(ExpressionStatement) },
-        { "int main() { 5; }", typeof(ExpressionStatement) },
-        { "int main() { -x; }", typeof(ExpressionStatement) },
-        { "int main() { 1 < 2; }", typeof(ExpressionStatement) },
+        "int main() { x; }",
+        "int main() { x + 5; }",
+        "int main() { x * 5; }",
+        "int main() { (x); }",
+        "int main() { 5; }",
+        "int main() { -x; }",
+        "int main() { 1 < 2; }",
     };
 
     public static TheoryData<string, BinaryOperator, BinaryOperator> CallExpressionStatementData() => new()
@@ -126,10 +132,14 @@ public class ParserTests
         { "true || false || true", BinaryOperator.Or },
     };
 
-    public static TheoryData<string, bool> IfStatementData() => new()
+    public static TheoryData<string> IfWithoutElseData() => new()
     {
-        { "if (ready) { return 1; }", false },
-        { "if (ready) { return 1; } else { return 2; }", true },
+        "if (ready) { return 1; }",
+    };
+
+    public static TheoryData<string> IfWithElseData() => new()
+    {
+        "if (ready) { return 1; } else { return 2; }",
     };
 
     public static TheoryData<string, bool> WhileStatementData() => new()
@@ -176,26 +186,18 @@ public class ParserTests
         { "int main() { int x = 1; -x = 2; }", 1, 28 },
     };
 
-    public static TheoryData<string, string[], AstType, string[]> SemanticErrorData() => new()
-    {
-        { "int f() {}", new[] { "f" }, AstType.Int, Array.Empty<string>() },
-        { "void main() {}", new[] { "main" }, AstType.Void, Array.Empty<string>() },
-        { "int main(int x) {}", new[] { "main" }, AstType.Int, new[] { "x" } },
-        { "int main() {} int main() {}", new[] { "main", "main" }, AstType.Int, Array.Empty<string>() },
-    };
-
-    public static TheoryData<string, string> SemanticCallData() => new()
+    public static TheoryData<string, string> CallWithoutArgumentsData() => new()
     {
         { "int main() { unknown(); }", "unknown" },
         { "int main() { min(); }", "min" },
     };
 
-    public static TheoryData<string> SemanticExpressionData() => new()
+    public static TheoryData<string> CallInAdditionData() => new()
     {
         "int main() { printInt(1) + 2; }",
     };
 
-    public static TheoryData<string> SemanticAssignmentData() => new()
+    public static TheoryData<string> LiteralAssignmentData() => new()
     {
         "int main() { x = 1; }",
     };
@@ -259,31 +261,40 @@ public class ParserTests
     }
 
     [Theory]
-    [MemberData(nameof(NestedBlocksAndReturnData))]
-    public void ParseProgram_NestedBlocksAndReturn_BuildsExpectedNodes(
-        string source, int expectedDepth, int expectedReturnValue)
+    [MemberData(nameof(SingleNestedBlockData))]
+    public void ParseProgram_SingleNestedBlock_PreservesReturn(
+        string source, int expectedReturnValue)
     {
         Parser parser = new(source);
 
         ProgramNode program = parser.ParseProgram();
 
         Assert.Equal(2, program.Declarations.Count);
-        FunctionDeclaration function = program.Declarations[0];
-        BlockStatement block = function.Body;
-
-        for (int i = 0; i < expectedDepth; i++)
-        {
-            block = Assert.IsType<BlockStatement>(Assert.Single(block.Statements));
-        }
-
+        BlockStatement body = program.Declarations[0].Body;
+        BlockStatement block = Assert.IsType<BlockStatement>(Assert.Single(body.Statements));
         ReturnStatement emptyReturn = Assert.IsType<ReturnStatement>(Assert.Single(block.Statements));
         Assert.Null(emptyReturn.Expression);
-        FunctionDeclaration main = program.Declarations[1];
-        Assert.Equal(2, main.Body.Statements.Count);
-        BlockStatement emptyBlock = Assert.IsType<BlockStatement>(main.Body.Statements[0]);
-        Assert.Empty(emptyBlock.Statements);
-        ReturnStatement returnValue = Assert.IsType<ReturnStatement>(main.Body.Statements[1]);
-        Assert.Equal(expectedReturnValue, Assert.IsType<IntegerLiteral>(returnValue.Expression).Value);
+
+        AssertEmptyBlockAndReturn(program.Declarations[1], expectedReturnValue);
+    }
+
+    [Theory]
+    [MemberData(nameof(DoubleNestedBlockData))]
+    public void ParseProgram_DoubleNestedBlock_PreservesReturn(
+        string source, int expectedReturnValue)
+    {
+        Parser parser = new(source);
+
+        ProgramNode program = parser.ParseProgram();
+
+        Assert.Equal(2, program.Declarations.Count);
+        BlockStatement body = program.Declarations[0].Body;
+        BlockStatement outer = Assert.IsType<BlockStatement>(Assert.Single(body.Statements));
+        BlockStatement inner = Assert.IsType<BlockStatement>(Assert.Single(outer.Statements));
+        ReturnStatement emptyReturn = Assert.IsType<ReturnStatement>(Assert.Single(inner.Statements));
+        Assert.Null(emptyReturn.Expression);
+
+        AssertEmptyBlockAndReturn(program.Declarations[1], expectedReturnValue);
     }
 
     [Theory]
@@ -343,35 +354,6 @@ public class ParserTests
     }
 
     [Theory]
-    [MemberData(nameof(SemanticErrorData))]
-    public void ParseProgram_SemanticRestrictions_AreNotCheckedByParser(
-        string source,
-        string[] expectedNames,
-        AstType expectedReturnType,
-        string[] expectedParameterNames)
-    {
-        Parser parser = new(source);
-
-        ProgramNode program = parser.ParseProgram();
-
-        Assert.Equal(
-            expectedNames,
-            program.Declarations.Select(declaration => declaration.Name));
-
-        Assert.All(program.Declarations, declaration =>
-        {
-            Assert.Equal(expectedReturnType, declaration.ReturnType);
-            Assert.Equal(
-                expectedParameterNames,
-                declaration.Parameters.Select(parameter => parameter.Name));
-            Assert.All(
-                declaration.Parameters,
-                parameter => Assert.Equal(AstType.Int, parameter.ValueType));
-            Assert.Empty(declaration.Body.Statements);
-        });
-    }
-
-    [Theory]
     [MemberData(nameof(InvalidSyntaxData))]
     public void ParseProgram_InvalidSyntax_ThrowsSyntaxError(
         string source, int expectedLine, int expectedColumn, string expectedMessage)
@@ -399,15 +381,15 @@ public class ParserTests
     }
 
     [Theory]
-    [MemberData(nameof(StatementData))]
-    public void ParseProgram_Statement_BuildsExpectedNode(string source, Type expectedType)
+    [MemberData(nameof(ExpressionStatementData))]
+    public void ParseProgram_ExpressionFollowedBySemicolon_BuildsExpressionStatement(string source)
     {
         Parser parser = new(source);
 
         ProgramNode program = parser.ParseProgram();
 
         FunctionDeclaration main = Assert.Single(program.Declarations);
-        Assert.IsType(expectedType, Assert.Single(main.Body.Statements));
+        Assert.IsType<ExpressionStatement>(Assert.Single(main.Body.Statements));
     }
 
     [Theory]
@@ -484,8 +466,8 @@ public class ParserTests
     }
 
     [Theory]
-    [MemberData(nameof(IfStatementData))]
-    public void ParseProgram_IfStatement_PreservesBranches(string source, bool hasElse)
+    [MemberData(nameof(IfWithoutElseData))]
+    public void ParseProgram_IfWithoutElse_HasNoElseBlock(string source)
     {
         Parser parser = new($"int main() {{ {source} }}");
 
@@ -494,29 +476,30 @@ public class ParserTests
         FunctionDeclaration main = Assert.Single(program.Declarations);
         IfStatement branch = Assert.IsType<IfStatement>(Assert.Single(main.Body.Statements));
         Assert.Equal("ready", Assert.IsType<VariableExpression>(branch.Condition).Name);
+        AssertSingleReturnValue(branch.ThenBlock, 1);
+        Assert.Null(branch.ElseBlock);
+    }
 
-        ReturnStatement thenReturn =
-            Assert.IsType<ReturnStatement>(Assert.Single(branch.ThenBlock.Statements));
-        Assert.Equal(1, Assert.IsType<IntegerLiteral>(thenReturn.Expression).Value);
+    [Theory]
+    [MemberData(nameof(IfWithElseData))]
+    public void ParseProgram_IfWithElse_PreservesBothBranches(string source)
+    {
+        Parser parser = new($"int main() {{ {source} }}");
 
-        if (hasElse)
-        {
-            Assert.NotNull(branch.ElseBlock);
+        ProgramNode program = parser.ParseProgram();
 
-            ReturnStatement elseReturn =
-                Assert.IsType<ReturnStatement>(Assert.Single(branch.ElseBlock.Statements));
-            Assert.Equal(2, Assert.IsType<IntegerLiteral>(elseReturn.Expression).Value);
-        }
-        else
-        {
-            Assert.Null(branch.ElseBlock);
-        }
+        FunctionDeclaration main = Assert.Single(program.Declarations);
+        IfStatement branch = Assert.IsType<IfStatement>(Assert.Single(main.Body.Statements));
+        Assert.Equal("ready", Assert.IsType<VariableExpression>(branch.Condition).Name);
+        AssertSingleReturnValue(branch.ThenBlock, 1);
+        Assert.NotNull(branch.ElseBlock);
+        AssertSingleReturnValue(branch.ElseBlock, 2);
     }
 
     [Theory]
     [MemberData(nameof(WhileStatementData))]
     public void ParseProgram_WhileStatement_PreservesNegationAndBreak(
-    string source, bool expectedOperand)
+        string source, bool expectedOperand)
     {
         Parser parser = new($"int main() {{ {source} }}");
 
@@ -535,15 +518,15 @@ public class ParserTests
     [Theory]
     [MemberData(nameof(ForStatementData))]
     public void ParseProgram_ForStatement_PreservesHeaderAndBody(
-    string name, int start, int limit)
+        string name, int start, int limit)
     {
         string source = $$"""
-        int main() {
-            for (int {{name}} = {{start}}; {{name}} < {{limit}}; {{name}} = {{name}} + 1) {
-                break;
+            int main() {
+                for (int {{name}} = {{start}}; {{name}} < {{limit}}; {{name}} = {{name}} + 1) {
+                    break;
+                }
             }
-        }
-        """;
+            """;
         Parser parser = new(source);
 
         ProgramNode program = parser.ParseProgram();
@@ -587,7 +570,7 @@ public class ParserTests
     }
 
     [Theory]
-    [MemberData(nameof(SemanticCallData))]
+    [MemberData(nameof(CallWithoutArgumentsData))]
     public void ParseProgram_InvalidFunctionCall_PreservesCall(string source, string expectedName)
     {
         Parser parser = new(source);
@@ -604,7 +587,7 @@ public class ParserTests
     }
 
     [Theory]
-    [MemberData(nameof(SemanticExpressionData))]
+    [MemberData(nameof(CallInAdditionData))]
     public void ParseProgram_VoidCallInExpression_PreservesExpression(string source)
     {
         Parser parser = new(source);
@@ -626,7 +609,7 @@ public class ParserTests
     }
 
     [Theory]
-    [MemberData(nameof(SemanticAssignmentData))]
+    [MemberData(nameof(LiteralAssignmentData))]
     public void ParseProgram_UndeclaredVariableAssignment_PreservesAssignment(string source)
     {
         Parser parser = new(source);
@@ -638,5 +621,20 @@ public class ParserTests
 
         Assert.Equal("x", assignment.Name);
         Assert.Equal(1, Assert.IsType<IntegerLiteral>(assignment.Value).Value);
+    }
+
+    private static void AssertEmptyBlockAndReturn(FunctionDeclaration main, int expectedValue)
+    {
+        Assert.Equal(2, main.Body.Statements.Count);
+        BlockStatement emptyBlock = Assert.IsType<BlockStatement>(main.Body.Statements[0]);
+        Assert.Empty(emptyBlock.Statements);
+        ReturnStatement statement = Assert.IsType<ReturnStatement>(main.Body.Statements[1]);
+        Assert.Equal(expectedValue, Assert.IsType<IntegerLiteral>(statement.Expression).Value);
+    }
+
+    private static void AssertSingleReturnValue(BlockStatement block, int expectedValue)
+    {
+        ReturnStatement statement = Assert.IsType<ReturnStatement>(Assert.Single(block.Statements));
+        Assert.Equal(expectedValue, Assert.IsType<IntegerLiteral>(statement.Expression).Value);
     }
 }
