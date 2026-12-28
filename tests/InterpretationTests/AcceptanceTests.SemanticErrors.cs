@@ -142,6 +142,8 @@ public partial class AcceptanceTests
         { "int main() { int x = x + 1; }", 1, 22, "Unknown variable" },
         { "int main() { int x = 1; int x = 2; }", 1, 29, "already declared" },
         { "int main() { int x = 1; { int x = 2; } }", 1, 31, "already declared" },
+        { "int main() { int i = 0; for (int i = 0; i < 1; i = i + 1) {} }", 1, 34, "already declared" },
+        { "int main() { for (int i = 0; i < 1; i = i + 1) { int i = 2; } }", 1, 54, "already declared" },
         { "int main() { { int x = 1; } printInt(x); }", 1, 38, "Unknown variable" },
         { "int f() { return x; } int main() { int x = 1; printInt(f()); }", 1, 18, "Unknown variable" },
         { "int f(int x) { int x = 2; return x; } int main() { f(1); }", 1, 20, "already declared" },
