@@ -120,6 +120,37 @@ public class ParserTests
         },
     };
 
+    public static TheoryData<string, BinaryOperator> LogicalExpressionTreeData() => new()
+    {
+        { "true && false && true", BinaryOperator.And },
+        { "true || false || true", BinaryOperator.Or },
+    };
+
+    public static TheoryData<string, bool> IfStatementData() => new()
+    {
+        { "if (ready) { return 1; }", false },
+        { "if (ready) { return 1; } else { return 2; }", true },
+    };
+
+    public static TheoryData<string, bool> WhileStatementData() => new()
+    {
+        { "while (!true) { break; }", true },
+        { "while (!false) { break; }", false },
+    };
+
+    public static TheoryData<string, int, int> ForStatementData() => new()
+    {
+        { "i", 0, 3 },
+        { "index", 2, 7 },
+    };
+
+    public static TheoryData<string, double> FloatLiteralData() => new()
+    {
+        { "0.5", 0.5 },
+        { "003.50", 3.5 },
+        { "16777217.0", 16777217.0 },
+    };
+
     public static TheoryData<string, int, int, string> InvalidSyntaxData() => new()
     {
         { "int main() { void x = 1; }", 1, 14, "Expected expression but found 'void'" },
@@ -196,7 +227,7 @@ public class ParserTests
         Assert.Equal(expectedReturnType, function.ReturnType);
         Assert.Empty(function.Body.Statements);
         Assert.Equal(expectedParameterNames, function.Parameters.Select(parameter => parameter.Name));
-        Assert.All(function.Parameters, parameter => Assert.Equal(AstType.Int, parameter.ParameterType));
+        Assert.All(function.Parameters, parameter => Assert.Equal(AstType.Int, parameter.ValueType));
     }
 
     [Theory]
@@ -213,7 +244,7 @@ public class ParserTests
         DeclarationStatement statement = Assert.IsType<DeclarationStatement>(main.Body.Statements[0]);
         VariableDeclaration declaration = statement.Declaration;
         Assert.Equal(expectedName, declaration.Name);
-        Assert.Equal(AstType.Int, declaration.VariableType);
+        Assert.Equal(AstType.Int, declaration.ValueType);
         Assert.Equal(expectedInitializer, Assert.IsType<IntegerLiteral>(declaration.Initializer).Value);
         AssignmentStatement assignment = Assert.IsType<AssignmentStatement>(main.Body.Statements[1]);
         Assert.Equal(expectedName, assignment.Name);
@@ -335,7 +366,7 @@ public class ParserTests
                 declaration.Parameters.Select(parameter => parameter.Name));
             Assert.All(
                 declaration.Parameters,
-                parameter => Assert.Equal(AstType.Int, parameter.ParameterType));
+                parameter => Assert.Equal(AstType.Int, parameter.ValueType));
             Assert.Empty(declaration.Body.Statements);
         });
     }
@@ -426,6 +457,133 @@ public class ParserTests
         Assert.Equal(3, Assert.IsType<IntegerLiteral>(left.Right).Value);
         Assert.Equal(2, Assert.IsType<IntegerLiteral>(right.Left).Value);
         Assert.Equal(4, Assert.IsType<IntegerLiteral>(right.Right).Value);
+    }
+
+    [Theory]
+    [MemberData(nameof(LogicalExpressionTreeData))]
+    public void ParseProgram_LogicalExpressionTree_IsLeftAssociative(
+        string expression, BinaryOperator expectedOperator)
+    {
+        Parser parser = new($"int main() {{ {expression}; }}");
+
+        ProgramNode program = parser.ParseProgram();
+
+        FunctionDeclaration main = Assert.Single(program.Declarations);
+        ExpressionStatement statement =
+            Assert.IsType<ExpressionStatement>(Assert.Single(main.Body.Statements));
+
+        BinaryExpression root = Assert.IsType<BinaryExpression>(statement.Expression);
+        BinaryExpression left = Assert.IsType<BinaryExpression>(root.Left);
+
+        Assert.Equal(expectedOperator, root.Operator);
+        Assert.Equal(expectedOperator, left.Operator);
+
+        Assert.True(Assert.IsType<BooleanLiteral>(left.Left).Value);
+        Assert.False(Assert.IsType<BooleanLiteral>(left.Right).Value);
+        Assert.True(Assert.IsType<BooleanLiteral>(root.Right).Value);
+    }
+
+    [Theory]
+    [MemberData(nameof(IfStatementData))]
+    public void ParseProgram_IfStatement_PreservesBranches(string source, bool hasElse)
+    {
+        Parser parser = new($"int main() {{ {source} }}");
+
+        ProgramNode program = parser.ParseProgram();
+
+        FunctionDeclaration main = Assert.Single(program.Declarations);
+        IfStatement branch = Assert.IsType<IfStatement>(Assert.Single(main.Body.Statements));
+        Assert.Equal("ready", Assert.IsType<VariableExpression>(branch.Condition).Name);
+
+        ReturnStatement thenReturn =
+            Assert.IsType<ReturnStatement>(Assert.Single(branch.ThenBlock.Statements));
+        Assert.Equal(1, Assert.IsType<IntegerLiteral>(thenReturn.Expression).Value);
+
+        if (hasElse)
+        {
+            Assert.NotNull(branch.ElseBlock);
+
+            ReturnStatement elseReturn =
+                Assert.IsType<ReturnStatement>(Assert.Single(branch.ElseBlock.Statements));
+            Assert.Equal(2, Assert.IsType<IntegerLiteral>(elseReturn.Expression).Value);
+        }
+        else
+        {
+            Assert.Null(branch.ElseBlock);
+        }
+    }
+
+    [Theory]
+    [MemberData(nameof(WhileStatementData))]
+    public void ParseProgram_WhileStatement_PreservesNegationAndBreak(
+    string source, bool expectedOperand)
+    {
+        Parser parser = new($"int main() {{ {source} }}");
+
+        ProgramNode program = parser.ParseProgram();
+
+        FunctionDeclaration main = Assert.Single(program.Declarations);
+        WhileStatement loop = Assert.IsType<WhileStatement>(Assert.Single(main.Body.Statements));
+
+        UnaryExpression condition = Assert.IsType<UnaryExpression>(loop.Condition);
+        Assert.Equal(UnaryOperator.Not, condition.Operator);
+        Assert.Equal(expectedOperand, Assert.IsType<BooleanLiteral>(condition.Operand).Value);
+
+        Assert.IsType<BreakStatement>(Assert.Single(loop.Body.Statements));
+    }
+
+    [Theory]
+    [MemberData(nameof(ForStatementData))]
+    public void ParseProgram_ForStatement_PreservesHeaderAndBody(
+    string name, int start, int limit)
+    {
+        string source = $$"""
+        int main() {
+            for (int {{name}} = {{start}}; {{name}} < {{limit}}; {{name}} = {{name}} + 1) {
+                break;
+            }
+        }
+        """;
+        Parser parser = new(source);
+
+        ProgramNode program = parser.ParseProgram();
+
+        FunctionDeclaration main = Assert.Single(program.Declarations);
+        ForStatement loop = Assert.IsType<ForStatement>(Assert.Single(main.Body.Statements));
+
+        Assert.Equal(name, loop.Initializer.Name);
+        Assert.Equal(AstType.Int, loop.Initializer.ValueType);
+        Assert.Equal(start, Assert.IsType<IntegerLiteral>(loop.Initializer.Initializer).Value);
+
+        BinaryExpression condition = Assert.IsType<BinaryExpression>(loop.Condition);
+        Assert.Equal(BinaryOperator.Less, condition.Operator);
+        Assert.Equal(name, Assert.IsType<VariableExpression>(condition.Left).Name);
+        Assert.Equal(limit, Assert.IsType<IntegerLiteral>(condition.Right).Value);
+
+        Assert.Equal(name, loop.Step.Name);
+        BinaryExpression step = Assert.IsType<BinaryExpression>(loop.Step.Value);
+        Assert.Equal(BinaryOperator.Add, step.Operator);
+        Assert.Equal(name, Assert.IsType<VariableExpression>(step.Left).Name);
+        Assert.Equal(1, Assert.IsType<IntegerLiteral>(step.Right).Value);
+
+        Assert.IsType<BreakStatement>(Assert.Single(loop.Body.Statements));
+    }
+
+    [Theory]
+    [MemberData(nameof(FloatLiteralData))]
+    public void ParseProgram_FloatLiteral_PreservesValue(string literal, double expected)
+    {
+        Parser parser = new($"float f() {{ return {literal}; }}");
+
+        ProgramNode program = parser.ParseProgram();
+
+        FunctionDeclaration function = Assert.Single(program.Declarations);
+        Assert.Equal(AstType.Float, function.ReturnType);
+
+        ReturnStatement statement =
+            Assert.IsType<ReturnStatement>(Assert.Single(function.Body.Statements));
+
+        Assert.Equal(expected, Assert.IsType<FloatLiteral>(statement.Expression).Value);
     }
 
     [Theory]

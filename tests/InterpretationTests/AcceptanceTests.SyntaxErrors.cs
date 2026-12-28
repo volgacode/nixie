@@ -13,7 +13,7 @@ public partial class AcceptanceTests
         { "int main() { @ }", 1, 14, "@" },
         { "int main() { printInt(1 & 2); }", 1, 25, "&&" },
         { "int main() { printInt(1 | 2); }", 1, 25, "||" },
-        { "int main() { \"abc", 1, 14, "unterminated" },
+        { "int main() { \"abc", 1, 14, "Unterminated" },
         { "int main() { \"\\q\"; }", 1, 14, "escape" },
     };
 

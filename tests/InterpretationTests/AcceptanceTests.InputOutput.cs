@@ -57,6 +57,12 @@ public partial class AcceptanceTests
         { "int main() { printFloat(inputFloat()); }", "1.5e2\n7\n", "150\n", "7\n" },
         { "int main() { printFloat(inputFloat()); }", "+1.25e-2\n7\n", "0.0125\n", "7\n" },
         { "int main() { printFloat(inputFloat()); }", "1e20\n7\n", "1E+20\n", "7\n" },
+        { "int main() { printFloat(inputFloat()); }", "1E+20\n7\n", "1E+20\n", "7\n" },
+        { "int main() { printFloat(inputFloat()); }", "1E-05\n7\n", "1E-05\n", "7\n" },
+        { "int main() { printFloat(inputFloat()); }", "1e-4\n7\n", "0.0001\n", "7\n" },
+        { "int main() { printFloat(inputFloat()); }", "1e16\n7\n", "10000000000000000\n", "7\n" },
+        { "int main() { printFloat(inputFloat()); }", "1e17\n7\n", "1E+17\n", "7\n" },
+        { "int main() { printFloat(inputFloat()); }", "5e-324\n7\n", "5E-324\n", "7\n" },
     };
 
     public static TheoryData<string, string, int, int, string, string> InputErrorData() => new()

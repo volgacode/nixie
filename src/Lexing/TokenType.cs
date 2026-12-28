@@ -21,7 +21,7 @@ public enum TokenType
     Return,
     True,
     False,
-    Number,
+    IntegerLiteral,
     FloatLiteral,
     Identifier,
     Assign,

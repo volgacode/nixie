@@ -160,7 +160,7 @@ public partial class AcceptanceTests
         string diagnostic = stderr.ReadLine() ?? string.Empty;
 
         Assert.StartsWith(prefix, diagnostic, StringComparison.Ordinal);
-        Assert.Contains(messagePart, diagnostic[prefix.Length..], StringComparison.OrdinalIgnoreCase);
+        Assert.Contains(messagePart, diagnostic[prefix.Length..], StringComparison.Ordinal);
         Assert.Null(stderr.ReadLine());
     }
 }
