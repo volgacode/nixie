@@ -300,6 +300,51 @@ public sealed class AstEvaluator : IAstVisitor
         _output.Write(text + "\n");
     }
 
+    private string ReadNumberLine(CallExpression node)
+    {
+        string line = _input.ReadLine()
+            ?? throw new RuntimeError(
+                $"Unexpected end of input in {node.Name}()", node.Position);
+
+        return line.Trim(' ', '\t', '\n', '\r', '\f');
+    }
+
+    private double ReadFloat(CallExpression node)
+    {
+        string text = ReadNumberLine(node);
+
+        if (!FloatInputPattern.IsMatch(text)
+            || !double.TryParse(text, NumberStyles.Float, CultureInfo.InvariantCulture, out double value)
+            || !double.IsFinite(value))
+        {
+            throw new RuntimeError(
+                $"Invalid float input for {node.Name}()",
+                node.Position);
+        }
+
+        return value;
+    }
+
+    private int ReadInteger(CallExpression node)
+    {
+        string text = ReadNumberLine(node);
+
+        if (text.Contains('\0')
+            || !int.TryParse(
+                text,
+                NumberStyles.AllowLeadingSign,
+                CultureInfo.InvariantCulture,
+                out int value)
+            || value < MinIntegerValue)
+        {
+            throw new RuntimeError(
+                $"Invalid input for {node.Name}(), expected a symmetric 32-bit integer",
+                node.Position);
+        }
+
+        return value;
+    }
+
     private static int ToInteger(double value, CallExpression node)
     {
         double truncated = Math.Truncate(value);
@@ -368,63 +413,6 @@ public sealed class AstEvaluator : IAstVisitor
         };
     }
 
-    private static RuntimeValue CheckedInteger(
-        long result, string operation, SourcePosition position)
-    {
-        if (result < MinIntegerValue || result > int.MaxValue)
-        {
-            throw new RuntimeError(
-                $"Integer overflow in '{operation}'", position);
-        }
-
-        return new RuntimeValue((int)result);
-    }
-
-    private string ReadNumberLine(CallExpression node)
-    {
-        string line = _input.ReadLine()
-            ?? throw new RuntimeError(
-                $"Unexpected end of input in {node.Name}()", node.Position);
-
-        return line.Trim(' ', '\t', '\n', '\r', '\f');
-    }
-
-    private double ReadFloat(CallExpression node)
-    {
-        string text = ReadNumberLine(node);
-
-        if (!FloatInputPattern.IsMatch(text)
-            || !double.TryParse(text, NumberStyles.Float, CultureInfo.InvariantCulture, out double value)
-            || !double.IsFinite(value))
-        {
-            throw new RuntimeError(
-                $"Invalid float input for {node.Name}()",
-                node.Position);
-        }
-
-        return value;
-    }
-
-    private int ReadInteger(CallExpression node)
-    {
-        string text = ReadNumberLine(node);
-
-        if (text.Contains('\0')
-            || !int.TryParse(
-                text,
-                NumberStyles.AllowLeadingSign,
-                CultureInfo.InvariantCulture,
-                out int value)
-            || value < MinIntegerValue)
-        {
-            throw new RuntimeError(
-                $"Invalid input for {node.Name}(), expected a symmetric 32-bit integer",
-                node.Position);
-        }
-
-        return value;
-    }
-
     private static RuntimeValue EvaluateFloat(
         BinaryExpression node, double left, double right)
     {
@@ -442,6 +430,18 @@ public sealed class AstEvaluator : IAstVisitor
 
             _ => Compare(node.Operator, left.CompareTo(right)),
         };
+    }
+
+    private static RuntimeValue CheckedInteger(
+        long result, string operation, SourcePosition position)
+    {
+        if (result < MinIntegerValue || result > int.MaxValue)
+        {
+            throw new RuntimeError(
+                $"Integer overflow in '{operation}'", position);
+        }
+
+        return new RuntimeValue((int)result);
     }
 
     private static RuntimeValue CheckedFloat(
