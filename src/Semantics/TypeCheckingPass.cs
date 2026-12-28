@@ -145,6 +145,11 @@ internal sealed class TypeCheckingPass : AbstractPass
         node.ResultType = AstType.Bool;
     }
 
+    private static string TypeName(AstType type)
+    {
+        return type.ToString().ToLowerInvariant();
+    }
+
     private static AstType RequireNumericType(Expression expression)
     {
         AstType type = RequireValueType(expression);
@@ -152,7 +157,7 @@ internal sealed class TypeCheckingPass : AbstractPass
         if (type is not (AstType.Int or AstType.Float))
         {
             throw new SemanticError(
-                $"Expected Int or Float but found {type}",
+                $"Expected int or float but found {TypeName(type)}",
                 expression.Position);
         }
 
@@ -179,7 +184,7 @@ internal sealed class TypeCheckingPass : AbstractPass
         if (actual != expected)
         {
             throw new SemanticError(
-                $"Expected {expected} but found {actual}",
+                $"Expected {TypeName(expected)} but found {TypeName(actual)}",
                 expression.Position);
         }
 

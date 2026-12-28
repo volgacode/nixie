@@ -109,7 +109,7 @@ public partial class AcceptanceTests
         { "int main() { 7 % 0; }", string.Empty, 1, 16, "zero", string.Empty },
         { "int main() { 1.0 / 0.0; }", string.Empty, 1, 18, "zero", string.Empty },
         { "int main() { 1.0 / -0.0; }", string.Empty, 1, 18, "zero", string.Empty },
-        { "int main() { inputFloat() * 2.0; }", "1e308\n", 1, 27, "Float overflow", string.Empty },
+        { "int main() { inputFloat() * 2.0; }", "1e308\n", 1, 27, "float overflow", string.Empty },
         { "int main() { toInt(2147483648.0); }", string.Empty, 1, 14, "integer overflow", string.Empty },
         { "int main() { toInt(-2147483648.0); }", string.Empty, 1, 14, "integer overflow", string.Empty },
     };

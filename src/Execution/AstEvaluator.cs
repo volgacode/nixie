@@ -437,7 +437,7 @@ public sealed class AstEvaluator : IAstVisitor
     {
         if (!double.IsFinite(result))
         {
-            throw new RuntimeError("Float overflow", position);
+            throw new RuntimeError("float overflow", position);
         }
 
         return new RuntimeValue(result);
