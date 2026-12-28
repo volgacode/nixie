@@ -516,7 +516,7 @@ public class ParserTests
     [Theory]
     [MemberData(nameof(WhileStatementData))]
     public void ParseProgram_WhileStatement_PreservesNegationAndBreak(
-    string source, bool expectedOperand)
+        string source, bool expectedOperand)
     {
         Parser parser = new($"int main() {{ {source} }}");
 
@@ -535,15 +535,15 @@ public class ParserTests
     [Theory]
     [MemberData(nameof(ForStatementData))]
     public void ParseProgram_ForStatement_PreservesHeaderAndBody(
-    string name, int start, int limit)
+        string name, int start, int limit)
     {
         string source = $$"""
-        int main() {
-            for (int {{name}} = {{start}}; {{name}} < {{limit}}; {{name}} = {{name}} + 1) {
-                break;
+            int main() {
+                for (int {{name}} = {{start}}; {{name}} < {{limit}}; {{name}} = {{name}} + 1) {
+                    break;
+                }
             }
-        }
-        """;
+            """;
         Parser parser = new(source);
 
         ProgramNode program = parser.ParseProgram();
