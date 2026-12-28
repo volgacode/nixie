@@ -18,6 +18,8 @@ public partial class AcceptanceTests
         { "int main() { for (int i = 0; i; i = i + 1) {} }", 1, 30, "bool" },
         { "int main() { break; }", 1, 14, "break" },
         { "int main() { return 0; break; }", 1, 24, "break" },
+        { "int main() { while (false) {} break; }", 1, 31, "break" },
+        { "int main() { for (int i = 0; i < 1; i = i + 1) {} break; }", 1, 51, "break" },
         { "int main() { for (int i = 0; i < 1; i = i + 1) {} i = 2; }", 1, 51, "Unknown variable" },
         { "int main() { for (int i = 0; i < 1; i = x) { int x = 1; } }", 1, 41, "Unknown variable" },
         { "int f(int x) { if (x > 0) { return x; } } int main() {}", 1, 5, "return" },
