@@ -9,15 +9,15 @@ namespace Semantics;
 internal sealed class ControlFlowPass : AbstractPass
 {
     private int _loopDepth;
-    private bool _mayBreak;
 
     public override void Visit(FunctionDeclaration node)
     {
         node.Body.Accept(this);
+        node.AlwaysReturns = GuaranteesReturn(node.Body);
 
         if (node.ReturnType != AstType.Void
             && node.Name != ProgramNode.EntryPointName
-            && !node.Body.AlwaysReturns)
+            && !node.AlwaysReturns)
         {
             throw new SemanticError(
                 $"Function '{node.Name}' does not return a value",
@@ -25,47 +25,11 @@ internal sealed class ControlFlowPass : AbstractPass
         }
     }
 
-    public override void Visit(BlockStatement node)
-    {
-        bool alwaysReturns = false;
-        bool mayBreak = false;
-
-        foreach (Statement statement in node.Statements)
-        {
-            _mayBreak = false;
-            statement.Accept(this);
-
-            if (!alwaysReturns && !mayBreak)
-            {
-                alwaysReturns = statement.AlwaysReturns;
-                mayBreak = _mayBreak;
-            }
-        }
-
-        node.AlwaysReturns = alwaysReturns;
-        _mayBreak = mayBreak;
-    }
-
-    public override void Visit(IfStatement node)
-    {
-        node.ThenBlock.Accept(this);
-        bool thenMayBreak = _mayBreak;
-
-        node.ElseBlock?.Accept(this);
-
-        _mayBreak = thenMayBreak || _mayBreak;
-
-        node.AlwaysReturns =
-            node.ThenBlock.AlwaysReturns && node.ElseBlock?.AlwaysReturns == true;
-    }
-
     public override void Visit(WhileStatement node)
     {
         _loopDepth++;
         base.Visit(node);
         _loopDepth--;
-
-        _mayBreak = false;
     }
 
     public override void Visit(ForStatement node)
@@ -73,8 +37,6 @@ internal sealed class ControlFlowPass : AbstractPass
         _loopDepth++;
         base.Visit(node);
         _loopDepth--;
-
-        _mayBreak = false;
     }
 
     public override void Visit(BreakStatement node)
@@ -85,12 +47,17 @@ internal sealed class ControlFlowPass : AbstractPass
                 "A break statement requires a loop",
                 node.Position);
         }
-
-        _mayBreak = true;
     }
 
-    public override void Visit(ReturnStatement node)
+    private static bool GuaranteesReturn(Statement statement)
     {
-        node.AlwaysReturns = true;
+        return statement switch
+        {
+            ReturnStatement => true,
+            BlockStatement block => block.Statements.Any(GuaranteesReturn),
+            IfStatement { ElseBlock: not null } branch =>
+                GuaranteesReturn(branch.ThenBlock) && GuaranteesReturn(branch.ElseBlock),
+            _ => false,
+        };
     }
 }

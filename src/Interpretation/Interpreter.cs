@@ -8,8 +8,6 @@ using Parsing;
 
 using Semantics;
 
-using static Diagnostics.ErrorException;
-
 namespace Interpretation;
 
 public static class Interpreter
@@ -56,28 +54,11 @@ public static class Interpreter
             stdout.Flush();
             return ExitSuccess;
         }
-        catch (RuntimeError e)
+        catch (ErrorException error)
         {
-            return ReportError(stdout, stderr, path, "runtime error", e);
+            stdout.Flush();
+            stderr.WriteLine($"{path}:{error.Position.Line}:{error.Position.Column}: {error.Kind}: {error.Message}");
+            return ExitProgramError;
         }
-        catch (SemanticError e)
-        {
-            return ReportError(stdout, stderr, path, "semantic error", e);
-        }
-        catch (SyntaxError e)
-        {
-            return ReportError(stdout, stderr, path, "syntax error", e);
-        }
-        catch (LexicalError e)
-        {
-            return ReportError(stdout, stderr, path, "lexical error", e);
-        }
-    }
-
-    private static int ReportError(TextWriter stdout, TextWriter stderr, string path, string kind, ErrorException error)
-    {
-        stdout.Flush();
-        stderr.WriteLine($"{path}:{error.Position.Line}:{error.Position.Column}: {kind}: {error.Message}");
-        return ExitProgramError;
     }
 }

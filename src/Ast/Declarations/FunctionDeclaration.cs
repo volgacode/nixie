@@ -21,6 +21,8 @@ public sealed class FunctionDeclaration(
 
     public BlockStatement Body { get; } = body;
 
+    public bool AlwaysReturns { get; internal set; }
+
     public bool AcceptsArgumentCount(int count)
     {
         return count == Parameters.Count;

@@ -63,17 +63,13 @@ public class SemanticAnalyzerTests
         { "return 0;", true },
         { "printInt(1); return 0;", true },
         { "{ { return 1; } } printInt(2);", true },
-    };
-
-    public static TheoryData<string, bool> LoopBodyReturnsData() => new()
-    {
-        { "return 1;", true },
-        { "break;", false },
-        { "break; return 1;", false },
-        { "return 1; break;", true },
-        { "if (b) { break; } return 1;", false },
-        { "if (b) { return 1; } else { return 2; }", true },
-        { "while (b) { break; } return 1;", true },
+        { "if (true) { return 1; }", false },
+        { "if (false) { return 1; } else { return 2; }", true },
+        { "if (true) { return 1; } else {}", false },
+        { "if (false) {} else { return 2; }", false },
+        { "while (true) { return 1; }", false },
+        { "for (int i = 0; i < 1; i = i + 1) { return i; }", false },
+        { "while (true) { break; } return 2;", true },
     };
 
     [Theory]
@@ -128,42 +124,13 @@ public class SemanticAnalyzerTests
 
     [Theory]
     [MemberData(nameof(AlwaysReturnsData))]
-    public void Analyze_FunctionBody_SetsAlwaysReturns(string body, bool expected)
+    public void Analyze_Function_SetsAlwaysReturns(string body, bool expected)
     {
         ProgramNode program = new Parser($"int main() {{ {body} }}").ParseProgram();
 
         SemanticAnalyzer.Analyze(program);
 
         FunctionDeclaration main = Assert.Single(program.Declarations);
-        Assert.Equal(expected, main.Body.AlwaysReturns);
-    }
-
-    [Theory]
-    [MemberData(nameof(LoopBodyReturnsData))]
-    public void Analyze_WhileBody_SetsAlwaysReturns(
-        string body, bool expected)
-    {
-        string source = $$"""
-            int f(bool b) {
-                while (b) {
-                    {{body}}
-                }
-
-                return 0;
-            }
-
-            int main() {}
-            """;
-
-        ProgramNode program = new Parser(source).ParseProgram();
-
-        SemanticAnalyzer.Analyze(program);
-
-        FunctionDeclaration function = program.Declarations[0];
-        WhileStatement loop = Assert.IsType<WhileStatement>(function.Body.Statements[0]);
-
-        Assert.Equal(expected, loop.Body.AlwaysReturns);
-        Assert.False(loop.AlwaysReturns);
-        Assert.True(function.Body.AlwaysReturns);
+        Assert.Equal(expected, main.AlwaysReturns);
     }
 }

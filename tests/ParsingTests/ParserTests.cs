@@ -39,14 +39,10 @@ public class ParserTests
         { "int main() { int value = 10; value = value - 3; printInt(value); }", "value", 10, BinaryOperator.Subtract, 3 },
     };
 
-    public static TheoryData<string, int> SingleNestedBlockData() => new()
+    public static TheoryData<string, int> NestedBlocksData() => new()
     {
-        { "void f() { { return; } } int main() { {} return 0; }", 0 },
-    };
-
-    public static TheoryData<string, int> DoubleNestedBlockData() => new()
-    {
-        { "void f() { { { return; } } } int main() { {} return 42; }", 42 },
+        { "void f() { { { return; } } } int main() { {} { return 0; } }", 0 },
+        { "void f() { { { return; } } } int main() { {} { return (42); } }", 42 },
     };
 
     public static TheoryData<string, string, int, string, int> FunctionCallData() => new()
@@ -197,7 +193,7 @@ public class ParserTests
         "int main() { printInt(1) + 2; }",
     };
 
-    public static TheoryData<string> LiteralAssignmentData() => new()
+    public static TheoryData<string> AssignmentWithIntegerLiteralData() => new()
     {
         "int main() { x = 1; }",
     };
@@ -261,26 +257,8 @@ public class ParserTests
     }
 
     [Theory]
-    [MemberData(nameof(SingleNestedBlockData))]
-    public void ParseProgram_SingleNestedBlock_PreservesReturn(
-        string source, int expectedReturnValue)
-    {
-        Parser parser = new(source);
-
-        ProgramNode program = parser.ParseProgram();
-
-        Assert.Equal(2, program.Declarations.Count);
-        BlockStatement body = program.Declarations[0].Body;
-        BlockStatement block = Assert.IsType<BlockStatement>(Assert.Single(body.Statements));
-        ReturnStatement emptyReturn = Assert.IsType<ReturnStatement>(Assert.Single(block.Statements));
-        Assert.Null(emptyReturn.Expression);
-
-        AssertEmptyBlockAndReturn(program.Declarations[1], expectedReturnValue);
-    }
-
-    [Theory]
-    [MemberData(nameof(DoubleNestedBlockData))]
-    public void ParseProgram_DoubleNestedBlock_PreservesReturn(
+    [MemberData(nameof(NestedBlocksData))]
+    public void ParseProgram_NestedBlocks_PreservesStructureAndReturns(
         string source, int expectedReturnValue)
     {
         Parser parser = new(source);
@@ -294,7 +272,12 @@ public class ParserTests
         ReturnStatement emptyReturn = Assert.IsType<ReturnStatement>(Assert.Single(inner.Statements));
         Assert.Null(emptyReturn.Expression);
 
-        AssertEmptyBlockAndReturn(program.Declarations[1], expectedReturnValue);
+        BlockStatement main = program.Declarations[1].Body;
+        Assert.Equal(2, main.Statements.Count);
+        BlockStatement empty = Assert.IsType<BlockStatement>(main.Statements[0]);
+        Assert.Empty(empty.Statements);
+        BlockStatement block = Assert.IsType<BlockStatement>(main.Statements[1]);
+        AssertSingleReturnValue(block, expectedReturnValue);
     }
 
     [Theory]
@@ -571,7 +554,7 @@ public class ParserTests
 
     [Theory]
     [MemberData(nameof(CallWithoutArgumentsData))]
-    public void ParseProgram_InvalidFunctionCall_PreservesCall(string source, string expectedName)
+    public void ParseProgram_CallWithoutArguments_PreservesNameAndEmptyArgumentList(string source, string expectedName)
     {
         Parser parser = new(source);
 
@@ -588,7 +571,7 @@ public class ParserTests
 
     [Theory]
     [MemberData(nameof(CallInAdditionData))]
-    public void ParseProgram_VoidCallInExpression_PreservesExpression(string source)
+    public void ParseProgram_CallInAddition_PreservesOperands(string source)
     {
         Parser parser = new(source);
 
@@ -609,7 +592,7 @@ public class ParserTests
     }
 
     [Theory]
-    [MemberData(nameof(LiteralAssignmentData))]
+    [MemberData(nameof(AssignmentWithIntegerLiteralData))]
     public void ParseProgram_UndeclaredVariableAssignment_PreservesAssignment(string source)
     {
         Parser parser = new(source);
@@ -621,15 +604,6 @@ public class ParserTests
 
         Assert.Equal("x", assignment.Name);
         Assert.Equal(1, Assert.IsType<IntegerLiteral>(assignment.Value).Value);
-    }
-
-    private static void AssertEmptyBlockAndReturn(FunctionDeclaration main, int expectedValue)
-    {
-        Assert.Equal(2, main.Body.Statements.Count);
-        BlockStatement emptyBlock = Assert.IsType<BlockStatement>(main.Body.Statements[0]);
-        Assert.Empty(emptyBlock.Statements);
-        ReturnStatement statement = Assert.IsType<ReturnStatement>(main.Body.Statements[1]);
-        Assert.Equal(expectedValue, Assert.IsType<IntegerLiteral>(statement.Expression).Value);
     }
 
     private static void AssertSingleReturnValue(BlockStatement block, int expectedValue)
